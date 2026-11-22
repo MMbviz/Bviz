@@ -15,9 +15,9 @@ body {
 body:not(.dark-theme) input:focus,
 body:not(.dark-theme) select:focus,
 body:not(.dark-theme) textarea:focus {
-    background-color: #FFF9E6 !important;
-    border: 2px solid #0284C7 !important;
-    box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.2) !important;
+    background-color: #f0fdf4 !important;
+    border: 2px solid #16a34a !important;
+    box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.2) !important;
     outline: none !important;
 }
 
@@ -150,14 +150,21 @@ body.dark-theme textarea:focus {
     padding: 12px 16px;
     text-align: left;
     border-bottom: 1px solid #e2e8f0;
-    font-size: 14px;
+    font-size: 15px;
 }
 
 .data-table th {
     background: linear-gradient(135deg, #1b5e20, #2e7d32);
     color: #ffffff;
-    font-weight: 700;
+    font-weight: bold;
+    font-size: 15px;
     text-shadow: 0 1px 2px rgba(0,0,0,0.3);
+}
+
+.data-table td,
+.data-table td strong,
+.data-table td span:not([style*="background"]) {
+    font-size: 15px;
 }
 
 .data-table tbody tr {
@@ -691,18 +698,142 @@ body.dark-theme .havi-osszesito-badge .progress-bar-inner {
 }
 
 /* ====================================================
+   MODAL HEADERS & CONTAINERS (LIGHT MODE GREEN / DARK MODE BLUE)
+   ==================================================== */
+
+.modal-card-container {
+    background: #ffffff;
+    padding: 28px 24px;
+    border-radius: 12px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+    width: 100%;
+    max-width: 440px;
+    border-top: 5px solid #1f6e2a;
+    transition: all 0.2s ease;
+}
+
+body.dark-theme .modal-card-container {
+    background: #080d19 !important;
+    border-color: #1e293b !important;
+    border-top-color: #38bdf8 !important;
+    color: #ffffff !important;
+}
+
+.modal-header-title {
+    color: #1f6e2a;
+    margin-bottom: 16px;
+    font-size: 20px;
+    margin-top: 0;
+}
+
+body.dark-theme .modal-header-title {
+    color: #38bdf8 !important;
+}
+
+.visual-modal-header {
+    background: #1f6e2a;
+    padding: 16px 20px;
+    color: #ffffff;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+body.dark-theme .visual-modal-header {
+    background: #0077b6 !important;
+    color: #ffffff !important;
+}
+
+.btn-modal-close-green {
+    background: #1f6e2a;
+    color: #ffffff;
+    border: none;
+    padding: 10px 22px;
+    border-radius: 6px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+
+.btn-modal-close-green:hover {
+    background: #15803d !important;
+}
+
+body.dark-theme .btn-modal-close-green {
+    background: #0077b6 !important;
+    color: #ffffff !important;
+}
+
+body.dark-theme .btn-modal-close-green:hover {
+    background: #0284c7 !important;
+}
+
+/* Modal KWh Input Fields (Előző Óraállás & Leolvasott Óraállás) */
+.modal-kwh-input {
+    width: 100%;
+    padding: 10px;
+    border-radius: 6px;
+    border: 1px solid #16a34a !important;
+    font-size: 16px !important;
+    font-weight: bold !important;
+    color: #0f172a !important;
+    box-sizing: border-box;
+    transition: all 0.2s ease;
+}
+
+body.dark-theme .modal-kwh-input {
+    background: #040810 !important;
+    color: #ffffff !important;
+    border: 1px solid #0284c7 !important;
+}
+
+body.dark-theme .modal-kwh-input:focus {
+    background-color: #1E2E42 !important;
+    border: 2px solid #38BDF8 !important;
+    color: #ffffff !important;
+}
+
+/* Modal Save Buttons (Light Mode: Green, Dark Mode: Blue) */
+.btn-modal-save {
+    background: #1f6e2a;
+    color: #ffffff;
+    border: none;
+    padding: 10px 22px;
+    border-radius: 6px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+
+.btn-modal-save:hover {
+    background: #15803d !important;
+}
+
+body.dark-theme .btn-modal-save {
+    background: #0284c7 !important;
+    background: linear-gradient(135deg, #0077b6, #0284c7) !important;
+    color: #ffffff !important;
+    box-shadow: 0 2px 8px rgba(2, 132, 199, 0.3) !important;
+}
+
+body.dark-theme .btn-modal-save:hover {
+    background: #0369a1 !important;
+}
+
+/* ====================================================
    HISTORY MODAL LIGHT & DARK THEME STYLES
    ==================================================== */
 
 /* --- Light Mode (Default) --- */
 .history-modal-content {
-    background: #ffffff;
+    background: #ffffff !important;
     padding: 24px;
     border-radius: 16px;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
     width: 100%;
-    max-width: 620px;
-    border: 1px solid #e2e8f0;
+    max-width: 640px;
+    border: 1px solid #cbd5e1;
+    border-top: 5px solid #1f6e2a;
     color: #0f172a;
     transition: all 0.2s ease;
 }
@@ -718,9 +849,9 @@ body.dark-theme .havi-osszesito-badge .progress-bar-inner {
 }
 
 .history-subtitle-badge {
-    background: rgba(14, 165, 233, 0.1);
-    border: 1px solid rgba(14, 165, 233, 0.3);
-    color: #0369a1;
+    background: #dcfce7;
+    border: 1px solid #16a34a;
+    color: #14532d;
     border-radius: 999px;
     padding: 4px 12px;
     font-size: 13px;
@@ -729,9 +860,9 @@ body.dark-theme .havi-osszesito-badge .progress-bar-inner {
 }
 
 .btn-delete-all-hist {
-    background: rgba(239, 68, 68, 0.1);
-    color: #dc2626;
-    border: 1px solid rgba(239, 68, 68, 0.3);
+    background: #dc2626 !important;
+    color: #ffffff !important;
+    border: none !important;
     padding: 8px 14px;
     border-radius: 8px;
     font-weight: bold;
@@ -740,13 +871,14 @@ body.dark-theme .havi-osszesito-badge .progress-bar-inner {
     display: inline-flex;
     align-items: center;
     gap: 6px;
+    box-shadow: 0 2px 6px rgba(220, 38, 38, 0.25);
     transition: all 0.2s ease;
 }
 
 .btn-delete-all-hist:hover {
-    background: rgba(239, 68, 68, 0.2) !important;
-    color: #b91c1c !important;
-    border-color: rgba(239, 68, 68, 0.5) !important;
+    background: #b91c1c !important;
+    color: #ffffff !important;
+    box-shadow: 0 4px 10px rgba(185, 28, 28, 0.35) !important;
 }
 
 .btn-close-hist {
@@ -817,11 +949,11 @@ body.dark-theme .havi-osszesito-badge .progress-bar-inner {
 .history-calendar-btn {
     cursor: pointer;
     font-size: 13px;
-    background: #e0f2fe;
-    color: #0284c7;
+    background: #e8f5e9;
+    color: #15803d;
     padding: 5px 10px;
     border-radius: 6px;
-    border: 1px solid #7dd3fc;
+    border: 1px solid #16a34a;
     user-select: none;
     font-weight: bold;
 }
@@ -911,6 +1043,7 @@ body.dark-theme .havi-osszesito-badge .progress-bar-inner {
 body.dark-theme .history-modal-content {
     background: #080d19 !important;
     border-color: #1e293b !important;
+    border-top-color: #38bdf8 !important;
     color: #ffffff !important;
 }
 
@@ -1214,14 +1347,90 @@ body.dark-theme .about-info-link {
     transform: translateX(-50%) translateY(12px);
 }
 
+/* Pump Warehouse Action Buttons (Light Mode: Soft & Harmonious, Dark Mode: Dark Slate/Emerald) */
+.btn-wh-add {
+    flex: 1;
+    background: #ffffff;
+    color: #0284c7;
+    border: 1px solid #0284c7;
+    padding: 10px 14px;
+    border-radius: 10px;
+    font-weight: bold;
+    font-size: 13px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    box-sizing: border-box;
+    transition: all 0.2s ease;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+}
+
+.btn-wh-add:hover {
+    background: #f0f9ff !important;
+    border-color: #0077b6 !important;
+    color: #0077b6 !important;
+    box-shadow: 0 4px 10px rgba(2, 132, 199, 0.2) !important;
+}
+
+.btn-wh-transfer {
+    flex: 1;
+    background: #e8f5e9;
+    color: #15803d;
+    border: 1px solid #16a34a;
+    padding: 10px 14px;
+    border-radius: 10px;
+    font-weight: bold;
+    font-size: 13px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    box-sizing: border-box;
+    transition: all 0.2s ease;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+}
+
+.btn-wh-transfer:hover {
+    background: #dcfce7 !important;
+    border-color: #15803d !important;
+    color: #14532d !important;
+    box-shadow: 0 4px 10px rgba(22, 163, 74, 0.25) !important;
+}
+
+/* Dark Mode Overrides for Warehouse Action Buttons */
+body.dark-theme .btn-wh-add {
+    background: #1e293b !important;
+    color: #38bdf8 !important;
+    border: 1px solid #38bdf8 !important;
+}
+
+body.dark-theme .btn-wh-add:hover {
+    background: #334155 !important;
+    color: #7dd3fc !important;
+}
+
+body.dark-theme .btn-wh-transfer {
+    background: #064e3b !important;
+    color: #34d399 !important;
+    border: 1px solid #10b981 !important;
+}
+
+body.dark-theme .btn-wh-transfer:hover {
+    background: #047857 !important;
+    color: #6ee7b7 !important;
+}
+
 /* Unified Settlement Badge Style Across All 4 Tabs */
 .settlement-badge {
     background: #dcfce7 !important;
     color: #14532d !important;
     border: 1px solid #16a34a !important;
-    font-weight: 700 !important;
-    font-size: 13px !important;
-    padding: 4px 10px !important;
+    font-weight: bold !important;
+    font-size: 15px !important;
+    padding: 5px 12px !important;
     border-radius: 6px !important;
     display: inline-block !important;
     white-space: nowrap !important;
@@ -1232,14 +1441,17 @@ body.dark-theme .settlement-badge {
     background: rgba(14, 165, 233, 0.22) !important;
     color: #e0f2fe !important;
     border: 1px solid #38bdf8 !important;
+    font-size: 15px !important;
+    font-weight: bold !important;
+    padding: 5px 12px !important;
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3) !important;
 }
 
 /* Column Alignment & Resizing Toolbar Buttons */
 .btn-align-start {
-    background: #0f172a;
-    color: #38bdf8;
-    border: 1px solid #0284c7;
+    background: #1f6e2a;
+    color: #ffffff;
+    border: 1px solid #1f6e2a;
     padding: 6px 10px;
     border-radius: 8px;
     font-size: 15px;
@@ -1255,9 +1467,23 @@ body.dark-theme .settlement-badge {
 }
 
 .btn-align-start:hover {
-    background: #0284c7;
+    background: #15803d;
     color: #ffffff;
-    box-shadow: 0 4px 10px rgba(2, 132, 199, 0.3);
+    border-color: #15803d;
+    box-shadow: 0 4px 10px rgba(31, 110, 42, 0.3);
+}
+
+body.dark-theme .btn-align-start {
+    background: #0f172a !important;
+    color: #38bdf8 !important;
+    border-color: #0284c7 !important;
+}
+
+body.dark-theme .btn-align-start:hover {
+    background: #0284c7 !important;
+    color: #ffffff !important;
+    border-color: #38bdf8 !important;
+    box-shadow: 0 4px 10px rgba(2, 132, 199, 0.3) !important;
 }
 
 .btn-align-done {
@@ -1407,26 +1633,26 @@ body.dark-theme .settlement-badge {
     font-weight: bold;
     cursor: pointer;
     background: transparent;
-    color: #64748b;
+    color: #475569;
     transition: all 0.2s ease;
     white-space: nowrap;
 }
 
 .cleaning-toggle-btn.active {
-    background: #0077b6;
+    background: #1f6e2a;
     color: #ffffff;
-    box-shadow: 0 2px 6px rgba(0, 119, 182, 0.3);
+    box-shadow: 0 2px 6px rgba(31, 110, 42, 0.3);
 }
 
 /* Unified History Pill Button (Villanyórák & Takarítás & egyéb táblázatok) */
 .btn-history-pill {
-    background: #f0f9ff;
-    border: 1px solid #0284c7;
-    color: #0284c7;
+    background: #e8f5e9;
+    border: 1px solid #16a34a;
+    color: #1f6e2a;
     padding: 0 12px;
     border-radius: 8px;
     font-size: 12.5px;
-    font-weight: 700;
+    font-weight: 800;
     cursor: pointer;
     white-space: nowrap;
     display: inline-flex;
@@ -1440,9 +1666,44 @@ body.dark-theme .settlement-badge {
 }
 
 .btn-history-pill:hover {
-    background: #0284c7;
+    background: #1f6e2a;
     color: #ffffff;
-    box-shadow: 0 2px 6px rgba(2, 132, 199, 0.35);
+    border-color: #1f6e2a;
+    box-shadow: 0 2px 6px rgba(31, 110, 42, 0.35);
+}
+
+/* Table Cell KWh Values & Uploader Names in Light Mode vs Dark Mode */
+.kwh-value-cell,
+.prev-kwh-cell {
+    color: #0f172a;
+    font-size: 15px;
+    font-weight: bold;
+}
+
+body.dark-theme .kwh-value-cell,
+body.dark-theme .prev-kwh-cell {
+    color: #f8fafc !important;
+}
+
+.uploader-name-cell {
+    color: #0077b6;
+    font-size: 15px;
+    font-weight: bold;
+}
+
+body.dark-theme .uploader-name-cell {
+    color: #38bdf8 !important;
+}
+
+/* Pagination Footer Labels in Light Mode vs Dark Mode */
+.summary-count-label {
+    color: #1e293b;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+body.dark-theme .summary-count-label {
+    color: #94a3b8 !important;
 }
 
 /* ====================================================
@@ -1580,10 +1841,10 @@ body.dark-theme label.filter-label {
 }
 
 .login-card-tab-btn.active {
-    background: #0284c7;
-    background: linear-gradient(135deg, #0077b6, #0284c7);
-    color: #ffffff;
-    box-shadow: 0 2px 8px rgba(2, 132, 199, 0.4);
+    background: #1f6e2a !important;
+    background: linear-gradient(135deg, #1f6e2a, #2e7d32) !important;
+    color: #ffffff !important;
+    box-shadow: 0 2px 8px rgba(31, 110, 42, 0.3) !important;
 }
 
 body:not(.dark-theme) .login-card-tabs {
@@ -1601,10 +1862,10 @@ body:not(.dark-theme) .login-card-tab-btn:hover:not(.active) {
 }
 
 body:not(.dark-theme) .login-card-tab-btn.active {
-    background: #0284c7;
-    background: linear-gradient(135deg, #0077b6, #0284c7);
-    color: #ffffff;
-    box-shadow: 0 2px 8px rgba(0, 119, 182, 0.3);
+    background: #1f6e2a !important;
+    background: linear-gradient(135deg, #1f6e2a, #2e7d32) !important;
+    color: #ffffff !important;
+    box-shadow: 0 2px 8px rgba(31, 110, 42, 0.3) !important;
 }
 
 body.dark-theme .login-card-tabs {
@@ -1626,5 +1887,65 @@ body.dark-theme .login-card-tab-btn.active {
     background: linear-gradient(135deg, #0077b6, #0284c7) !important;
     color: #ffffff !important;
     box-shadow: 0 2px 8px rgba(2, 132, 199, 0.4) !important;
+}
+
+/* --- Login Card Container & Submit Button Styling --- */
+.login-card-container {
+    background: #ffffff;
+    padding: 36px 32px;
+    border-radius: 16px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+    width: 100%;
+    max-width: 440px;
+    text-align: center;
+    border-top: 6px solid #1f6e2a;
+    transition: all 0.2s ease;
+}
+
+body.dark-theme .login-card-container {
+    background: #080d19 !important;
+    border-color: #1e293b !important;
+    border-top-color: #38bdf8 !important;
+}
+
+.login-portal-title {
+    color: #1f6e2a;
+    font-size: 18px;
+    font-weight: bold;
+    margin-bottom: 18px;
+}
+
+body.dark-theme .login-portal-title {
+    color: #38bdf8 !important;
+}
+
+.btn-login-submit {
+    width: 100%;
+    background: #1f6e2a;
+    background: linear-gradient(135deg, #1f6e2a, #2e7d32);
+    color: #ffffff;
+    border: none;
+    padding: 14px;
+    border-radius: 8px;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+    box-shadow: 0 4px 10px rgba(31, 110, 42, 0.3);
+    transition: all 0.2s ease;
+}
+
+.btn-login-submit:hover {
+    background: #15803d !important;
+}
+
+body.dark-theme .btn-login-submit {
+    background: #0284c7 !important;
+    background: linear-gradient(135deg, #0077b6, #0284c7) !important;
+    color: #ffffff !important;
+    box-shadow: 0 4px 10px rgba(2, 132, 199, 0.4) !important;
+}
+
+body.dark-theme .btn-login-submit:hover {
+    background: #0369a1 !important;
 }
 

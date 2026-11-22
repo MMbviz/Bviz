@@ -100,14 +100,29 @@ function formatAdminEmail(inputName) {
     return `${normalized}@bviz.admin`;
 }
 
-// Aktuális belépett vezető nevének lekérése
+// Aktuális belépett vezető nevének lekérése (ékezetmegőrzéssel)
 function getLoggedInAdminName() {
+    const savedName = sessionStorage.getItem('bviz_logged_in_name') || localStorage.getItem('bviz_logged_in_name');
+    if (savedName && savedName.trim().length > 0 && !savedName.includes('@')) {
+        return savedName.trim();
+    }
+
     if (typeof firebase !== 'undefined' && firebase.auth && firebase.auth().currentUser) {
-        const email = (firebase.auth().currentUser.email || '').toLowerCase();
+        const user = firebase.auth().currentUser;
+        if (user.displayName && user.displayName.trim().length > 0 && !user.displayName.includes('@')) {
+            return user.displayName.trim();
+        }
+        const email = (user.email || '').toLowerCase();
         const prefix = email.split('@')[0];
+
+        if (prefix.includes('mizsei')) return 'Mizsei Márk';
+        if (prefix.includes('ori') || prefix.includes('őri')) return 'Őri Csaba';
+        if (prefix.includes('gaspar') || prefix.includes('gáspár')) return 'Gáspár János';
+        if (prefix.includes('nemeth') || prefix.includes('németh')) return 'Németh Gábor';
+
         return prefix.split('.').map(p => p.charAt(0).toUpperCase() + p.slice(1)).join(' ');
     }
-    return 'Vezetői Weboldal';
+    return 'Mizsei Márk';
 }
 
 function getLoggedInAdminEmail() {
@@ -210,6 +225,10 @@ function handleWebLogin(event) {
         auth.signInWithEmailAndPassword(currentEmail, passInput)
             .then((userCredential) => {
                 console.log("✔ Sikeres Firebase Auth belépés!", userCredential.user?.email);
+                if (rawUser && !rawUser.includes('@')) {
+                    sessionStorage.setItem('bviz_logged_in_name', rawUser);
+                    localStorage.setItem('bviz_logged_in_name', rawUser);
+                }
                 if (loginError) loginError.style.display = 'none';
                 ensureSystemInfoInFirestore();
             })
@@ -222,7 +241,7 @@ function handleWebLogin(event) {
     tryNextCandidate(0);
 }
 
-const WEB_VERSION = "5.8";
+const WEB_VERSION = "9.3";
 let cachedWebVersion = WEB_VERSION;
 
 function compareVersions(v1, v2) {
@@ -1053,14 +1072,26 @@ function exportToExcel() {
 }
 
 function resolveDisplayName(rawName, rawEmail) {
-    if (rawName && !rawName.includes("@") && rawName.trim().length > 0) {
-        return rawName.trim();
+    if (rawName && !rawName.includes("@") && rawName.trim().length > 0 && rawName.trim() !== 'Rendszer') {
+        const cleanName = rawName.trim();
+        switch (cleanName.toLowerCase()) {
+            case 'mizsei mark': return 'Mizsei Márk';
+            case 'ori csaba': return 'Őri Csaba';
+            case 'gaspar janos': return 'Gáspár János';
+            case 'nemeth gabor': return 'Németh Gábor';
+            default: return cleanName;
+        }
     }
+
     if (rawEmail) {
-        const prefix = rawEmail.split('@')[0];
-        return prefix.split('.').map(p => p.charAt(0).toUpperCase() + p.slice(1)).join(' ');
+        const prefix = rawEmail.split('@')[0].toLowerCase();
+        if (prefix.includes('mizsei')) return 'Mizsei Márk';
+        if (prefix.includes('ori') || prefix.includes('őri')) return 'Őri Csaba';
+        if (prefix.includes('gaspar') || prefix.includes('gáspár')) return 'Gáspár János';
+        if (prefix.includes('nemeth') || prefix.includes('németh')) return 'Németh Gábor';
     }
-    return 'Rendszer';
+
+    return '';
 }
 
 let cleaningViewMode = 'overview'; // 'overview' (Állapot áttekintő) or 'history' (Teljes előzménynapló)
@@ -1254,7 +1285,7 @@ function openLocationCleaningHistoryModal(groupKey, town, street) {
             };
             row.innerHTML = `
                 <td><strong>${rec.dateString}</strong></td>
-                <td><strong style="color: #0077b6; white-space: nowrap;">${rec.userName || 'Rendszer'}</strong></td>
+                <td><strong class="uploader-name-cell">${rec.userName && String(rec.userName).trim() !== '' ? rec.userName : '-'}</strong></td>
                 <td>${rec.note || '-'}</td>
                 <td style="text-align: center; white-space: nowrap;">
                     <button onclick="event.stopPropagation(); deleteCleaningRecordFromWeb('${rec.id}'); closeLocationCleaningHistoryModal();" class="btn-icon-delete" title="Törlés">🗑</button>
@@ -1436,7 +1467,7 @@ function renderCleaningTable() {
                 <td><strong>${loc.streetName}</strong></td>
                 <td>${getCleaningStatusBadgeHTML(loc.daysAgo)}</td>
                 <td>${loc.latestRecord.note || '-'}</td>
-                <td style="white-space: nowrap;"><strong style="color: #0077b6;">${loc.latestRecord.userName || 'Rendszer'}</strong></td>
+                <td style="white-space: nowrap;"><strong class="uploader-name-cell">${loc.latestRecord.userName && String(loc.latestRecord.userName).trim() !== '' ? loc.latestRecord.userName : '-'}</strong></td>
                 <td style="text-align: center; white-space: nowrap; padding: 8px 4px;">
                     <button onclick="openLocationCleaningHistoryModal('${loc.key}', '${escapedTown}', '${escapedStreet}')" class="btn-history-pill" style="min-width: 115px; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center;" title="Előzmények megtekintése">
                         📝 ${loc.historyRecords.length} előzmény
@@ -1516,7 +1547,7 @@ function renderCleaningTable() {
                 <td><strong>${rec.streetName || 'Helyszín'}</strong></td>
                 <td>${getCleaningStatusBadgeHTML(item.daysAgo)}</td>
                 <td>${rec.note || '-'}</td>
-                <td style="white-space: nowrap;"><strong style="color: #0077b6;">${rec.userName || 'Rendszer'}</strong></td>
+                <td style="white-space: nowrap;"><strong class="uploader-name-cell">${rec.userName && String(rec.userName).trim() !== '' ? rec.userName : '-'}</strong></td>
                 <td style="text-align: center; white-space: nowrap;">
                     <button onclick="openCleaningEditModal('${rec.id}')" class="btn-icon-edit" title="Szerkesztés">✏️</button>
                     <button onclick="deleteCleaningRecordFromWeb('${rec.id}')" class="btn-icon-delete" title="Törlés">🗑</button>
@@ -1713,7 +1744,7 @@ function renderVisualCardDOM(p1Type, p1Serial, p1Model, p1Impeller, p1Owner, p2T
 
     visualContainer.innerHTML = `
         <div class="visual-modal-card" style="border-radius: 16px; box-shadow: 0 8px 24px rgba(0,0,0,0.12); max-width: 600px; margin: 0 auto; overflow: hidden; border: 1px solid #cbd5e1;">
-            <div style="background: #0077b6; padding: 16px 20px; color: white; display: flex; justify-content: space-between; align-items: center;">
+            <div class="visual-modal-header">
                 <div>
                     <h3 style="font-size: 20px; font-weight: bold; margin: 0; color: #ffffff;">${currentVisualStreet}</h3>
                     <p style="font-size: 13px; color: #e0f7fa; margin-top: 2px;">${currentVisualTown} • Szivattyú nyilvántartás</p>
@@ -1732,36 +1763,37 @@ function renderVisualCardDOM(p1Type, p1Serial, p1Model, p1Impeller, p1Owner, p2T
                         <div style="text-align: left; margin-bottom: 12px;">
                             <label class="pump-field-label">Fajtája</label>
                             <div style="position: relative;">
-                                <input type="text" id="webP1Type" value="${p1Type}" list="pumpTypeOptions" oninput="saveCurrentVisualPump(false)" placeholder="" style="width: 100%; padding: 10px 32px 10px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 14px; outline: none; box-sizing: border-box;">
+                                <input type="text" id="webP1Type" value="${p1Type}" list="pumpTypeOptions" oninput="saveCurrentVisualPump(false)" autocomplete="off" spellcheck="false" placeholder="" style="width: 100%; padding: 10px 32px 10px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 14px; outline: none; box-sizing: border-box;">
                                 ${p1Type ? '<span onclick="clearWebInput(\'webP1Type\')" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: #94a3b8; font-weight: bold; cursor: pointer; font-size: 14px;">✕</span>' : ''}
                             </div>
                         </div>
                         <div style="text-align: left; margin-bottom: 12px;">
                             <label class="pump-field-label">Gyári száma</label>
                             <div style="position: relative;">
-                                <input type="text" id="webP1Serial" value="${p1Serial}" oninput="saveCurrentVisualPump(false)" placeholder="" style="width: 100%; padding: 10px 32px 10px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 14px; outline: none; box-sizing: border-box;">
+                                <input type="text" id="webP1Serial" value="${p1Serial}" oninput="saveCurrentVisualPump(false)" autocomplete="off" spellcheck="false" placeholder="" style="width: 100%; padding: 10px 32px 10px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 14px; outline: none; box-sizing: border-box;">
                                 ${p1Serial ? '<span onclick="clearWebInput(\'webP1Serial\')" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: #94a3b8; font-weight: bold; cursor: pointer; font-size: 14px;">✕</span>' : ''}
                             </div>
                         </div>
                         <div style="text-align: left; margin-bottom: 12px;">
                             <label class="pump-field-label">Típus</label>
                             <div style="position: relative;">
-                                <input type="text" id="webP1Model" value="${p1Model}" oninput="saveCurrentVisualPump(false)" placeholder="" style="width: 100%; padding: 10px 32px 10px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 14px; outline: none; box-sizing: border-box;">
+                                <input type="text" id="webP1Model" value="${p1Model}" oninput="saveCurrentVisualPump(false)" autocomplete="off" spellcheck="false" placeholder="" style="width: 100%; padding: 10px 32px 10px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 14px; outline: none; box-sizing: border-box;">
                                 ${p1Model ? '<span onclick="clearWebInput(\'webP1Model\')" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: #94a3b8; font-weight: bold; cursor: pointer; font-size: 14px;">✕</span>' : ''}
                             </div>
                         </div>
                         <div style="text-align: left; margin-bottom: 12px;">
                             <label class="pump-field-label">Járókerék száma</label>
                             <div style="position: relative;">
-                                <input type="text" id="webP1Impeller" value="${p1Impeller}" oninput="saveCurrentVisualPump(false)" placeholder="" style="width: 100%; padding: 10px 32px 10px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 14px; outline: none; box-sizing: border-box;">
+                                <input type="text" id="webP1Impeller" value="${p1Impeller}" oninput="saveCurrentVisualPump(false)" autocomplete="off" spellcheck="false" placeholder="" style="width: 100%; padding: 10px 32px 10px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 14px; outline: none; box-sizing: border-box;">
                                 ${p1Impeller ? '<span onclick="clearWebInput(\'webP1Impeller\')" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: #94a3b8; font-weight: bold; cursor: pointer; font-size: 14px;">✕</span>' : ''}
                             </div>
                         </div>
                         <div style="text-align: left;">
                             <label class="pump-field-label">Tulajdonos</label>
-                            <select id="webP1Owner" onchange="saveCurrentVisualPump(false)" style="width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 14px; outline: none; box-sizing: border-box; font-weight: 600;">
-                                ${p1OwnerOptionsHTML}
-                            </select>
+                            <div style="position: relative;">
+                                <input type="text" id="webP1Owner" value="${p1Owner}" list="townOwnerOptions" oninput="saveCurrentVisualPump(false)" placeholder="-- Válassz vagy írj be települést --" style="width: 100%; padding: 10px 32px 10px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 14px; outline: none; box-sizing: border-box;">
+                                ${p1Owner ? '<span onclick="clearWebInput(\'webP1Owner\')" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 14px; font-weight: bold; color: #94a3b8; cursor: pointer; user-select: none;" title="Mező törlése">✕</span>' : ''}
+                            </div>
                         </div>
                     </div>
 
@@ -1774,36 +1806,37 @@ function renderVisualCardDOM(p1Type, p1Serial, p1Model, p1Impeller, p1Owner, p2T
                         <div style="text-align: left; margin-bottom: 12px;">
                             <label class="pump-field-label">Fajtája</label>
                             <div style="position: relative;">
-                                <input type="text" id="webP2Type" value="${p2Type}" list="pumpTypeOptions" oninput="saveCurrentVisualPump(false)" placeholder="" style="width: 100%; padding: 10px 32px 10px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 14px; outline: none; box-sizing: border-box;">
+                                <input type="text" id="webP2Type" value="${p2Type}" list="pumpTypeOptions" oninput="saveCurrentVisualPump(false)" autocomplete="off" spellcheck="false" placeholder="" style="width: 100%; padding: 10px 32px 10px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 14px; outline: none; box-sizing: border-box;">
                                 ${p2Type ? '<span onclick="clearWebInput(\'webP2Type\')" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: #94a3b8; font-weight: bold; cursor: pointer; font-size: 14px;">✕</span>' : ''}
                             </div>
                         </div>
                         <div style="text-align: left; margin-bottom: 12px;">
                             <label class="pump-field-label">Gyári száma</label>
                             <div style="position: relative;">
-                                <input type="text" id="webP2Serial" value="${p2Serial}" oninput="saveCurrentVisualPump(false)" placeholder="" style="width: 100%; padding: 10px 32px 10px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 14px; outline: none; box-sizing: border-box;">
+                                <input type="text" id="webP2Serial" value="${p2Serial}" oninput="saveCurrentVisualPump(false)" autocomplete="off" spellcheck="false" placeholder="" style="width: 100%; padding: 10px 32px 10px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 14px; outline: none; box-sizing: border-box;">
                                 ${p2Serial ? '<span onclick="clearWebInput(\'webP2Serial\')" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: #94a3b8; font-weight: bold; cursor: pointer; font-size: 14px;">✕</span>' : ''}
                             </div>
                         </div>
                         <div style="text-align: left; margin-bottom: 12px;">
                             <label class="pump-field-label">Típus</label>
                             <div style="position: relative;">
-                                <input type="text" id="webP2Model" value="${p2Model}" oninput="saveCurrentVisualPump(false)" placeholder="" style="width: 100%; padding: 10px 32px 10px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 14px; outline: none; box-sizing: border-box;">
+                                <input type="text" id="webP2Model" value="${p2Model}" oninput="saveCurrentVisualPump(false)" autocomplete="off" spellcheck="false" placeholder="" style="width: 100%; padding: 10px 32px 10px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 14px; outline: none; box-sizing: border-box;">
                                 ${p2Model ? '<span onclick="clearWebInput(\'webP2Model\')" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: #94a3b8; font-weight: bold; cursor: pointer; font-size: 14px;">✕</span>' : ''}
                             </div>
                         </div>
                         <div style="text-align: left; margin-bottom: 12px;">
                             <label class="pump-field-label">Járókerék száma</label>
                             <div style="position: relative;">
-                                <input type="text" id="webP2Impeller" value="${p2Impeller}" oninput="saveCurrentVisualPump(false)" placeholder="" style="width: 100%; padding: 10px 32px 10px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 14px; outline: none; box-sizing: border-box;">
+                                <input type="text" id="webP2Impeller" value="${p2Impeller}" oninput="saveCurrentVisualPump(false)" autocomplete="off" spellcheck="false" placeholder="" style="width: 100%; padding: 10px 32px 10px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 14px; outline: none; box-sizing: border-box;">
                                 ${p2Impeller ? '<span onclick="clearWebInput(\'webP2Impeller\')" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: #94a3b8; font-weight: bold; cursor: pointer; font-size: 14px;">✕</span>' : ''}
                             </div>
                         </div>
                         <div style="text-align: left;">
                             <label class="pump-field-label">Tulajdonos</label>
-                            <select id="webP2Owner" onchange="saveCurrentVisualPump(false)" style="width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 14px; outline: none; box-sizing: border-box; font-weight: 600;">
-                                ${p2OwnerOptionsHTML}
-                            </select>
+                            <div style="position: relative;">
+                                <input type="text" id="webP2Owner" value="${p2Owner}" list="townOwnerOptions" oninput="saveCurrentVisualPump(false)" placeholder="-- Válassz vagy írj be települést --" style="width: 100%; padding: 10px 32px 10px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 14px; outline: none; box-sizing: border-box;">
+                                ${p2Owner ? '<span onclick="clearWebInput(\'webP2Owner\')" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 14px; font-weight: bold; color: #94a3b8; cursor: pointer; user-select: none;" title="Mező törlése">✕</span>' : ''}
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -2185,7 +2218,7 @@ function exportPumpToExcel() {
 
             const dateStr = existing && existing.dateString ? existing.dateString : '2026. 11. 11.';
             const noteText = existing && existing.note ? existing.note : '-';
-            const uploaderName = existing && existing.userName ? existing.userName : 'Rendszer';
+            const uploaderName = existing && existing.userName && existing.userName !== 'Rendszer' ? existing.userName : '';
 
             const p1Type = existing && existing.pump1Type ? existing.pump1Type : '';
             const p1Serial = existing && existing.pump1Serial ? existing.pump1Serial : '';
@@ -2305,7 +2338,7 @@ function renderPumpTable() {
                     pump2State: 0,
                     pump2Type: '',
                     pump2Serial: '',
-                    userName: 'Rendszer'
+                    userName: ''
                 });
             }
         });
@@ -2390,7 +2423,7 @@ function renderPumpTable() {
             <td>${p1StatusBadge} ${p1Details ? '<span style="color: #334155; font-size: 13px; font-weight: 500; margin-left: 6px;">(' + p1Details + ')</span>' : ''}</td>
             <td>${p2StatusBadge} ${p2Details ? '<span style="color: #334155; font-size: 13px; font-weight: 500; margin-left: 6px;">(' + p2Details + ')</span>' : ''}</td>
             <td style="color: #334155; font-size: 13px; font-weight: 500;">${item.note || '-'}</td>
-            <td style="white-space: nowrap;"><strong style="color: #0077b6;">${item.userName || 'Rendszer'}</strong></td>
+            <td style="white-space: nowrap;"><strong class="uploader-name-cell">${item.userName && String(item.userName).trim() !== '' ? item.userName : '-'}</strong></td>
         `;
         tbody.appendChild(row);
     });
@@ -2443,6 +2476,7 @@ function initDashboard() {
                     renderCleaningTable();
                     renderPumpTable();
                     renderPumpWarehouseTable();
+                    setTimeout(() => { resetAllUploaderNamesFromWeb(); }, 2000);
                 }
             }, (error) => {
                 console.warn("Firestore deleted_streets snapshot error:", error);
@@ -3172,21 +3206,22 @@ function renderWarehouseCardDOM(pNote) {
                 </div>
                 <div style="text-align: left; margin-bottom: 12px;">
                     <label class="pump-field-label">Gyári száma</label>
-                    <input type="text" id="webWhSerial_${idx}" value="${p.gyariSzam || p.serial || ''}" oninput="saveCurrentWarehousePump(false)" placeholder="" style="width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 14px; outline: none; box-sizing: border-box;">
+                    <input type="text" id="webWhSerial_${idx}" value="${p.gyariSzam || p.serial || ''}" oninput="saveCurrentWarehousePump(false)" autocomplete="off" spellcheck="false" placeholder="" style="width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 14px; outline: none; box-sizing: border-box;">
                 </div>
                 <div style="text-align: left; margin-bottom: 12px;">
                     <label class="pump-field-label">Típus</label>
-                    <input type="text" id="webWhModel_${idx}" value="${p.tipus || p.model || ''}" oninput="saveCurrentWarehousePump(false)" placeholder="" style="width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 14px; outline: none; box-sizing: border-box;">
+                    <input type="text" id="webWhModel_${idx}" value="${p.tipus || p.model || ''}" oninput="saveCurrentWarehousePump(false)" autocomplete="off" spellcheck="false" placeholder="" style="width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 14px; outline: none; box-sizing: border-box;">
                 </div>
                 <div style="text-align: left; margin-bottom: 12px;">
                     <label class="pump-field-label">Járókerék száma</label>
-                    <input type="text" id="webWhImpeller_${idx}" value="${p.jarokerekSzam || p.impeller || ''}" oninput="saveCurrentWarehousePump(false)" placeholder="" style="width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 14px; outline: none; box-sizing: border-box;">
+                    <input type="text" id="webWhImpeller_${idx}" value="${p.jarokerekSzam || p.impeller || ''}" oninput="saveCurrentWarehousePump(false)" autocomplete="off" spellcheck="false" placeholder="" style="width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 14px; outline: none; box-sizing: border-box;">
                 </div>
                 <div style="text-align: left; margin-bottom: 12px;">
                     <label class="pump-field-label">Tulajdonos</label>
-                    <select id="webWhOwner_${idx}" onchange="saveCurrentWarehousePump(false)" style="width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 14px; outline: none; box-sizing: border-box; background: #ffffff; color: #0f172a; font-weight: 600;">
-                        ${ownerOptionsHTML}
-                    </select>
+                    <div style="position: relative;">
+                        <input type="text" id="webWhOwner_${idx}" value="${pOwnerVal}" list="townOwnerOptions" oninput="saveCurrentWarehousePump(false)" placeholder="-- Válassz vagy írj be települést --" style="width: 100%; padding: 10px 32px 10px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 14px; outline: none; box-sizing: border-box;">
+                        ${pOwnerVal ? `<span onclick="clearWebInput('webWhOwner_${idx}')" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 14px; font-weight: bold; color: #94a3b8; cursor: pointer; user-select: none;" title="Mező törlése">✕</span>` : ''}
+                    </div>
                 </div>
             </div>
         `;
@@ -3194,7 +3229,7 @@ function renderWarehouseCardDOM(pNote) {
 
     visualContainer.innerHTML = `
         <div class="visual-modal-card" style="border-radius: 16px; box-shadow: 0 8px 24px rgba(0,0,0,0.12); max-width: 680px; margin: 0 auto; overflow: hidden; border: 1px solid #cbd5e1;">
-            <div style="background: #0077b6; padding: 16px 20px; color: white; display: flex; justify-content: space-between; align-items: center;">
+            <div class="visual-modal-header">
                 <div>
                     <h3 style="font-size: 20px; font-weight: bold; margin: 0; color: #ffffff;">${currentWarehouseVisualStreet}</h3>
                     <p style="font-size: 13px; color: #e0f7fa; margin-top: 2px;">${currentWarehouseVisualTown} • Szivattyú Raktár (Tartalék szivattyúk)</p>
@@ -3204,10 +3239,10 @@ function renderWarehouseCardDOM(pNote) {
 
             <div style="padding: 20px;">
                 <div style="display: flex; gap: 10px; width: 100%; margin-bottom: 16px;">
-                    <button onclick="addWarehousePumpCard()" class="custom-tooltip-btn" data-tooltip="Újabb tartalék szivattyú kártya hozzáadása ehhez az átemelőhöz (2. sz., 3. sz., stb.)." style="flex: 1; background: #1e293b; color: #38bdf8; border: 1px solid #38bdf8; padding: 10px 14px; border-radius: 10px; font-weight: bold; font-size: 13px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; transition: all 0.2s; position: relative;">
+                    <button onclick="addWarehousePumpCard()" class="custom-tooltip-btn btn-wh-add" data-tooltip="Újabb tartalék szivattyú kártya hozzáadása ehhez az átemelőhöz (2. sz., 3. sz., stb.).">
                         + További tartalék szivattyú
                     </button>
-                    <button onclick="promptTransferWarehousePump()" class="custom-tooltip-btn green-tooltip-btn" data-tooltip="A raktári szivattyú adatainak átvitele az üzemi Szivattyú Nyilvántartásba (kiválasztható település, utca és 1./2. szivattyú helyére), a raktári mezők egyidejű kiürítésével." style="flex: 1; background: #064e3b; color: #34d399; border: 1px solid #10b981; padding: 10px 14px; border-radius: 10px; font-weight: bold; font-size: 13px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; transition: all 0.2s; position: relative;" onmouseover="this.style.background='#047857'" onmouseout="this.style.background='#064e3b'">
+                    <button onclick="promptTransferWarehousePump()" class="custom-tooltip-btn green-tooltip-btn btn-wh-transfer" data-tooltip="A raktári szivattyú adatainak átvitele az üzemi Szivattyú Nyilvántartásba (kiválasztható település, utca és 1./2. szivattyú helyére), a raktári mezők egyidejű kiürítésével.">
                         ⇄ Beépítés a Szivattyúkhoz
                     </button>
                 </div>
@@ -3335,7 +3370,7 @@ function renderPumpWarehouseTable() {
             <td>${item.statusBadge}</td>
             <td style="font-size: 13px; font-weight: 500;">${item.pumpsSummary}</td>
             <td style="color: #334155; font-size: 13px; font-weight: 500;">${item.note}</td>
-            <td style="white-space: nowrap;"><strong style="color: #0077b6;">${item.userName}</strong></td>
+            <td style="white-space: nowrap;"><strong class="uploader-name-cell">${item.userName && String(item.userName).trim() !== '' ? item.userName : '-'}</strong></td>
         `;
         tbody.appendChild(row);
     });
@@ -3466,6 +3501,26 @@ function normalizeStreetName(str) {
         .replace(/\s+/g, ' ');
 }
 
+function isDummyStreetName(str) {
+    if (str === undefined || str === null) return true;
+    const clean = String(str).trim();
+    if (!clean) return true;
+    const norm = normalizeStreetName(clean);
+    if (!norm) return true;
+    if (norm === 'helyszin' ||
+        norm === 'utca' ||
+        norm === 'helyszinutca' ||
+        norm === 'utcahelyszin' ||
+        norm.endsWith('helyszin') ||
+        norm.includes('1szhelyszin') ||
+        norm.includes('2szhelyszin') ||
+        norm.includes('3szhelyszin')
+    ) {
+        return true;
+    }
+    return false;
+}
+
 function updateMonthlyProgressSummaryWeb() {
     try {
         const leolvasottEl = document.getElementById('leolvasott-count');
@@ -3561,7 +3616,7 @@ function renderTable() {
                     let diffBadge = '<span style="color:#94a3b8; font-weight:600;">-</span>';
                     let diffStatus = 'NONE';
                     let dateStr = '2026. 11. 11.';
-                    let uploaderName = 'Rendszer';
+                    let uploaderName = '';
                     let noteText = '-';
                     let docId = fixedDocId;
 
@@ -3570,7 +3625,7 @@ function renderTable() {
                         noteText = String(primaryReading.note || '-').trim();
                         docId = primaryReading.id || fixedDocId;
 
-                        if (primaryReading.userName && String(primaryReading.userName).trim() !== '') {
+                        if (primaryReading.userName && String(primaryReading.userName).trim() !== '' && String(primaryReading.userName).trim() !== 'Rendszer') {
                             uploaderName = String(primaryReading.userName).trim();
                         }
 
@@ -3652,7 +3707,7 @@ function renderTable() {
                         prevKwhText: '—',
                         currKwhText: '—',
                         diffBadge: '<span style="color:#94a3b8; font-weight:500;">—</span>',
-                        userName: 'Rendszer',
+                        userName: '',
                         note: '—',
                         historyCount: 0
                     });
@@ -3748,11 +3803,11 @@ function renderTable() {
                     <td><strong>${String(item.dateString ?? '-')}</strong></td>
                     <td><span class="settlement-badge">${String(item.settlementName ?? '')}</span></td>
                     <td><strong>${String(item.meterName ?? '')}</strong></td>
-                    <td><span style="color: #64748b; font-size: 13.5px; font-weight: 500;">${String(item.prevKwhText ?? '-')}</span></td>
-                    <td><strong style="color: #0f172a; font-size: 14px;">${String(item.currKwhText ?? '-')}</strong></td>
+                    <td><strong class="kwh-value-cell">${String(item.prevKwhText ?? '-')}</strong></td>
+                    <td><strong class="kwh-value-cell">${String(item.currKwhText ?? '-')}</strong></td>
                     <td>${item.diffBadge || '-'}</td>
-                    <td style="color: #334155; font-size: 13px; font-weight: 500;">${String(item.note ?? '-')}</td>
-                    <td style="white-space: nowrap;"><strong style="color: #0077b6;">${String(item.userName ?? 'Rendszer')}</strong></td>
+                    <td style="color: #334155; font-size: 13.5px; font-weight: 500;">${String(item.note ?? '-')}</td>
+                    <td style="white-space: nowrap;"><strong class="uploader-name-cell">${item.userName && String(item.userName).trim() !== '' ? item.userName : '-'}</strong></td>
                     <td style="text-align: center; white-space: nowrap; padding: 8px 4px;">
                         <button onclick="event.stopPropagation(); openHistoryModal('${escapedTown}', '${escapedStreet}')" class="btn-history-pill" style="min-width: 115px; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center;" title="Előzmények megtekintése">
                             📄 ${item.historyCount} előzmény
@@ -4216,13 +4271,13 @@ function updateDeleteCustomStreetDropdown() {
     if (!streetSelect) return;
     streetSelect.innerHTML = '';
 
-    const defaultStreets = streetMapData[town] || [];
-    const customFromPumps = pumpRecords.filter(r => (r.settlementName || '').trim().toLowerCase() === town.trim().toLowerCase()).map(r => r.streetName);
-    const customFromElec = electricityReadings.filter(r => (r.settlementName || '').trim().toLowerCase() === town.trim().toLowerCase()).map(r => r.meterName);
-    const customFromClean = cleaningRecords.filter(r => (r.settlementName || '').trim().toLowerCase() === town.trim().toLowerCase()).map(r => r.streetName);
+    const defaultStreets = (streetMapData[town] || []).filter(st => !isDummyStreetName(st));
+    const customFromPumps = pumpRecords.filter(r => (r.settlementName || '').trim().toLowerCase() === town.trim().toLowerCase()).map(r => r.streetName).filter(st => !isDummyStreetName(st));
+    const customFromElec = electricityReadings.filter(r => (r.settlementName || '').trim().toLowerCase() === town.trim().toLowerCase()).map(r => r.meterName).filter(st => !isDummyStreetName(st));
+    const customFromClean = cleaningRecords.filter(r => (r.settlementName || '').trim().toLowerCase() === town.trim().toLowerCase()).map(r => r.streetName).filter(st => !isDummyStreetName(st));
 
     const allStreets = [...defaultStreets, ...customFromPumps, ...customFromElec, ...customFromClean]
-        .filter(Boolean)
+        .filter(st => st && !isDummyStreetName(st))
         .filter((v, i, a) => a.findIndex(t => t.toLowerCase() === v.toLowerCase()) === i);
 
     if (allStreets.length === 0) {
@@ -4652,9 +4707,9 @@ function updateAddElecStreetDropdown() {
     const streetSelect = document.getElementById('addElecStreet');
     if (!streetSelect) return;
     streetSelect.innerHTML = '';
-    const defaultStreets = streetMapData[settlement] || ["1. sz. Helyszín", "2. sz. Helyszín"];
-    const customFromElec = electricityReadings.filter(r => (r.settlementName || '').trim().toLowerCase() === settlement.trim().toLowerCase()).map(r => r.meterName);
-    const allStreets = [...defaultStreets, ...customFromElec].filter(Boolean).filter((v, i, a) => a.findIndex(t => t.toLowerCase() === v.toLowerCase()) === i);
+    const defaultStreets = (streetMapData[settlement] || []).filter(st => !isDummyStreetName(st));
+    const customFromElec = electricityReadings.filter(r => (r.settlementName || '').trim().toLowerCase() === settlement.trim().toLowerCase()).map(r => r.meterName).filter(st => !isDummyStreetName(st));
+    const allStreets = [...defaultStreets, ...customFromElec].filter(st => st && !isDummyStreetName(st)).filter((v, i, a) => a.findIndex(t => t.toLowerCase() === v.toLowerCase()) === i);
 
     allStreets.forEach(st => {
         const opt = document.createElement('option');
@@ -4669,7 +4724,7 @@ function updateAddCleanStreetDropdown() {
     const streetSelect = document.getElementById('addCleanStreet');
     if (!streetSelect) return;
     streetSelect.innerHTML = '';
-    const allStreets = streetMapData[settlement] || ["1. sz. Helyszín", "2. sz. Helyszín"];
+    const allStreets = (streetMapData[settlement] || []).filter(st => st && !isDummyStreetName(st));
 
     allStreets.forEach(st => {
         const opt = document.createElement('option');
@@ -4684,9 +4739,9 @@ function updateAddPumpStreetDropdown() {
     const streetSelect = document.getElementById('addPumpStreet');
     if (!streetSelect) return;
     streetSelect.innerHTML = '';
-    const defaultStreets = streetMapData[settlement] || ["1. sz. Helyszín", "2. sz. Helyszín"];
-    const customFromPumps = pumpRecords.filter(r => (r.settlementName || '').trim().toLowerCase() === settlement.trim().toLowerCase()).map(r => r.streetName);
-    const allStreets = [...defaultStreets, ...customFromPumps].filter(Boolean).filter((v, i, a) => a.findIndex(t => t.toLowerCase() === v.toLowerCase()) === i);
+    const defaultStreets = (streetMapData[settlement] || []).filter(st => !isDummyStreetName(st));
+    const customFromPumps = pumpRecords.filter(r => (r.settlementName || '').trim().toLowerCase() === settlement.trim().toLowerCase()).map(r => r.streetName).filter(st => !isDummyStreetName(st));
+    const allStreets = [...defaultStreets, ...customFromPumps].filter(st => st && !isDummyStreetName(st)).filter((v, i, a) => a.findIndex(t => t.toLowerCase() === v.toLowerCase()) === i);
 
     allStreets.forEach(st => {
         const opt = document.createElement('option');
@@ -5109,12 +5164,12 @@ function filterHistoryModalByDate() {
             const escapedTown = (town || '').replace(/'/g, "\\'");
             const escapedStreet = (street || '').replace(/'/g, "\\'");
             tr.innerHTML = `
-                <td style="padding: 12px; font-weight: bold; color: #f8fafc;">${item.dateString || '2026. 11. 11.'}</td>
-                <td style="padding: 12px; font-weight: bold; color: #38bdf8;">${item.displayKwh > 0 ? Math.round(item.displayKwh) + ' kWh' : '-'}</td>
-                <td style="padding: 12px; font-weight: 600; color: #e2e8f0;">${item.userName || 'Rendszer'}</td>
-                <td style="padding: 12px; color: #94a3b8;">${item.note || '-'}</td>
+                <td class="hist-td-date" style="padding: 12px; font-weight: bold;">${item.dateString || '2026. 11. 11.'}</td>
+                <td class="hist-td-kwh" style="padding: 12px; font-weight: bold;">${item.displayKwh > 0 ? Math.round(item.displayKwh) + ' kWh' : '-'}</td>
+                <td class="hist-td-user" style="padding: 12px; font-weight: 600;"><strong class="uploader-name-cell">${item.userName && String(item.userName).trim() !== '' ? item.userName : '-'}</strong></td>
+                <td class="hist-td-note" style="padding: 12px;">${item.note || '-'}</td>
                 <td style="padding: 12px; text-align: center;">
-                    <button onclick="event.stopPropagation(); deleteSingleHistoryRecord('${item.id}', '${escapedTown}', '${escapedStreet}')" class="btn-delete-hist" title="Törlés" style="background: rgba(239, 68, 68, 0.15); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.4); border-radius: 6px; padding: 4px 10px; font-size: 12px; cursor: pointer; font-weight: bold;">🗑 Törlés</button>
+                    <button onclick="event.stopPropagation(); deleteSingleHistoryRecord('${item.id}', '${escapedTown}', '${escapedStreet}')" class="btn-delete-hist" title="Törlés">🗑 Törlés</button>
                 </td>
             `;
 
@@ -5411,6 +5466,64 @@ function resetAllMeterReadingsToZero() {
     }
 }
 
+function resetAllUploaderNamesFromWeb() {
+    const versionKey = 'bviz_reset_uploader_names_v8_9';
+    if (localStorage.getItem(versionKey) === 'done') return;
+
+    if (typeof firebase !== 'undefined' && firebase.firestore) {
+        try {
+            const db = firebase.firestore();
+            const collections = ["electricity_readings", "cleaning_records", "pump_records", "pump_warehouse"];
+            let totalUpdated = 0;
+
+            const promises = collections.map(colName => {
+                return db.collection(colName).get().then(snapshot => {
+                    let batch = db.batch();
+                    let count = 0;
+                    snapshot.forEach(doc => {
+                        batch.update(doc.ref, {
+                            userName: "",
+                            userEmail: "",
+                            user: firebase.firestore.FieldValue.delete(),
+                            recordedBy: firebase.firestore.FieldValue.delete(),
+                            recorderName: firebase.firestore.FieldValue.delete(),
+                            rogzito: firebase.firestore.FieldValue.delete(),
+                            modifiedBy: firebase.firestore.FieldValue.delete()
+                        });
+                        count++;
+                        totalUpdated++;
+                        if (count >= 400) {
+                            batch.commit();
+                            batch = db.batch();
+                            count = 0;
+                        }
+                    });
+                    if (count > 0) {
+                        return batch.commit();
+                    }
+                }).catch(e => console.warn("Reset uploader names collection error:", colName, e));
+            });
+
+            Promise.all(promises).then(() => {
+                localStorage.setItem(versionKey, 'done');
+                console.log(`✅ Sikeresen törölve a rögzítő nevek összesen ${totalUpdated} Firestore dokumentumból!`);
+
+                if (typeof electricityReadings !== 'undefined') electricityReadings.forEach(r => { r.userName = ""; r.userEmail = ""; });
+                if (typeof cleaningRecords !== 'undefined') cleaningRecords.forEach(r => { r.userName = ""; r.userEmail = ""; });
+                if (typeof pumpRecords !== 'undefined') pumpRecords.forEach(r => { r.userName = ""; r.userEmail = ""; });
+                if (typeof pumpWarehouseRecords !== 'undefined') pumpWarehouseRecords.forEach(r => { r.userName = ""; r.userEmail = ""; });
+
+                if (typeof renderTable === 'function') renderTable();
+                if (typeof renderCleaningTable === 'function') renderCleaningTable();
+                if (typeof renderPumpTable === 'function') renderPumpTable();
+                if (typeof renderPumpWarehouseTable === 'function') renderPumpWarehouseTable();
+            });
+        } catch (e) {
+            console.error("Batch reset error:", e);
+        }
+    }
+}
+
 function generateRandomReadingsForAllStreets() {
     const dateStr = new Date().toLocaleDateString('hu-HU', { year: 'numeric', month: '2-digit', day: '2-digit' }).replace(/\//g, '. ');
     const timestampNow = Date.now();
@@ -5611,17 +5724,27 @@ function closeHistoryModal() {
 }
 
 function toggleWebTheme() {
-    const isDark = document.body.classList.toggle('dark-theme');
+    const isCurrentlyDark = document.body.classList.contains('dark-theme') || document.documentElement.classList.contains('dark-theme');
+    const isDark = !isCurrentlyDark;
+    if (isDark) {
+        document.documentElement.classList.add('dark-theme');
+        document.body.classList.add('dark-theme');
+    } else {
+        document.documentElement.classList.remove('dark-theme');
+        document.body.classList.remove('dark-theme');
+    }
     localStorage.setItem('bviz_web_theme', isDark ? 'dark' : 'light');
     updateThemeButtonUI(isDark);
 }
 
 function initWebTheme() {
     const savedTheme = localStorage.getItem('bviz_web_theme');
-    const isDark = savedTheme === 'dark';
+    const isDark = savedTheme === 'dark'; // Only true if explicitly set to 'dark' by user; default is Light Mode
     if (isDark) {
+        document.documentElement.classList.add('dark-theme');
         document.body.classList.add('dark-theme');
     } else {
+        document.documentElement.classList.remove('dark-theme');
         document.body.classList.remove('dark-theme');
     }
     updateThemeButtonUI(isDark);
@@ -5641,6 +5764,14 @@ function updateThemeButtonUI(isDark) {
             btn.style.color = '#80deea';
             btn.style.borderColor = 'rgba(128,222,234,0.4)';
         }
+    }
+    const logoImg = document.getElementById('headerLogoImg');
+    if (logoImg) {
+        logoImg.src = isDark ? 'bviz_logo.jpg?v=20261122_6' : 'bviz-light.webp?v=20261122_6';
+    }
+    const loginLogoImg = document.getElementById('loginLogoImg');
+    if (loginLogoImg) {
+        loginLogoImg.src = isDark ? 'bviz_logo.jpg?v=20261122_6' : 'bviz-light.webp?v=20261122_6';
     }
 }
 

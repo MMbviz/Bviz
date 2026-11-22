@@ -1,10 +1,19 @@
-<!DOCTYPE html>
-<html lang="hu">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="author" content="Bviz Üzemeltetés">
     <title>Bviz - Vezetői irányítópult</title>
+    <!-- Early Instant Theme Initialization (No Theme Flashing) -->
+    <script>
+        (function() {
+            var savedTheme = localStorage.getItem('bviz_web_theme');
+            if (savedTheme === 'dark') {
+                document.documentElement.classList.add('dark-theme');
+            } else {
+                document.documentElement.classList.remove('dark-theme');
+            }
+        })();
+    </script>
     <link rel="stylesheet" href="styles.css?v=20261120_5">
     <!-- Firebase Web SDK -->
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
@@ -78,16 +87,16 @@
         .btn-action-red { background: #e53935 !important; color: #ffffff !important; }
         .btn-action-red:hover { background: #c62828 !important; }
 
-        /* Unified History Pill Button */
+        /* Unified History Pill Button (Light Mode Green / Dark Mode Blue) */
         .btn-history-pill {
-            background: #f0f9ff !important;
-            border: 1px solid #0284c7 !important;
-            color: #0284c7 !important;
+            background: #e8f5e9 !important;
+            border: 1px solid #16a34a !important;
+            color: #1f6e2a !important;
             padding: 0 12px !important;
             border-radius: 8px !important;
             font-family: inherit;
-            font-size: 12.5px !important;
-            font-weight: 700 !important;
+            font-size: 13.5px !important;
+            font-weight: 800 !important;
             cursor: pointer;
             white-space: nowrap !important;
             display: inline-flex !important;
@@ -100,9 +109,10 @@
             transition: all 0.2s ease;
         }
         .btn-history-pill:hover {
-            background: #0284c7 !important;
+            background: #1f6e2a !important;
             color: #ffffff !important;
-            box-shadow: 0 2px 6px rgba(2, 132, 199, 0.35) !important;
+            border-color: #1f6e2a !important;
+            box-shadow: 0 2px 6px rgba(31, 110, 42, 0.35) !important;
         }
 
         /* Filter Controls */
@@ -357,6 +367,19 @@
             border: 2px solid #0284c7 !important;
             box-shadow: 0 15px 40px rgba(0,0,0,0.9) !important;
         }
+
+        body.dark-theme .btn-history-pill {
+            background: rgba(2, 132, 199, 0.15) !important;
+            border-color: #0284c7 !important;
+            color: #38bdf8 !important;
+        }
+
+        body.dark-theme .btn-history-pill:hover {
+            background: #0284c7 !important;
+            color: #ffffff !important;
+            border-color: #38bdf8 !important;
+            box-shadow: 0 2px 8px rgba(2, 132, 199, 0.4) !important;
+        }
         /* Cleaning Module Enhancements & Badges */
         .badge-status {
             display: inline-flex;
@@ -462,11 +485,24 @@
         <option value="Grundfos"></option>
     </datalist>
 
+    <!-- Global Datalist for Town Owners -->
+    <datalist id="townOwnerOptions">
+        <option value="Apaj"></option>
+        <option value="Kunszentmiklós"></option>
+        <option value="Apostag"></option>
+        <option value="Dunavecse"></option>
+        <option value="Szabadszállás"></option>
+        <option value="Kunadacs"></option>
+        <option value="Szalkszentmárton"></option>
+        <option value="Tass"></option>
+        <option value="Kunpeszér"></option>
+    </datalist>
+
     <!-- Master Web Login & App Download Screen -->
     <div id="loginScreen" style="display: flex; justify-content: center; align-items: center; min-height: 85vh;">
-        <div style="background: #ffffff; padding: 36px 32px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.15); width: 100%; max-width: 440px; text-align: center; border-top: 6px solid #1b5e20;">
-            <img src="bviz_logo.jpg" alt="Bviz Logo" style="height: 130px; border-radius: 22px; margin-bottom: 14px; filter: drop-shadow(0 6px 12px rgba(0,0,0,0.2));">
-            <p style="color: #1b5e20; font-size: 18px; font-weight: bold; margin-bottom: 18px;">Bviz Üzemeltetési Portál</p>
+        <div class="login-card-container">
+            <img id="loginLogoImg" src="bviz-light.webp?v=20261122_6" onerror="this.src='bviz-light.png?v=20261122_6'" alt="Bviz Logo" style="height: 130px; border-radius: 22px; margin-bottom: 14px; filter: drop-shadow(0 6px 12px rgba(0,0,0,0.15));">
+            <p class="login-portal-title">Bviz Üzemeltetési Portál</p>
 
             <!-- Tab Switcher: Bejelentkezés vs App letöltése -->
             <div class="login-card-tabs">
@@ -488,7 +524,7 @@
                     </div>
                 </div>
                 <div id="loginError" style="color: #d32f2f; font-size: 13px; margin-bottom: 16px; display: none;">Hibás felhasználónév vagy jelszó!</div>
-                <button type="button" onclick="handleWebLogin(event)" style="width: 100%; background: linear-gradient(135deg, #1b5e20, #2e7d32); color: white; border: none; padding: 14px; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; box-shadow: 0 4px 10px rgba(27,94,32,0.3);">Bejelentkezés</button>
+                <button type="button" onclick="handleWebLogin(event)" class="btn-login-submit">Bejelentkezés</button>
             </form>
 
             <!-- Panel 2: Protected App Download Form -->
@@ -504,7 +540,7 @@
                     </div>
                 </div>
                 <div id="downloadStatusMsg" style="font-size: 13px; font-weight: bold; margin-bottom: 16px; display: none;"></div>
-                <button type="submit" id="downloadSubmitBtn" style="width: 100%; background: linear-gradient(135deg, #0077b6, #0284c7); color: white; border: none; padding: 14px; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; box-shadow: 0 4px 10px rgba(0,119,182,0.3);">
+                <button type="submit" id="downloadSubmitBtn" class="btn-login-submit">
                     ⬇️ Alkalmazás letöltése (.apk)
                 </button>
             </form>
@@ -523,7 +559,7 @@
 
             <!-- Center Logo Area (Exact Desktop Logo Image in Center) -->
             <div class="logo-area" style="display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 1; text-align: center;">
-                <img src="bviz_logo.jpg" alt="Bviz Logo" style="height: 130px; border-radius: 22px; filter: drop-shadow(0 6px 14px rgba(0,0,0,0.5)); margin-bottom: 4px;">
+                <img id="headerLogoImg" src="bviz-light.webp?v=20261122_6" onerror="this.src='bviz-light.png?v=20261122_6'" alt="Bviz Logo" class="header-logo-img" style="height: 130px; border-radius: 22px; filter: drop-shadow(0 4px 10px rgba(0,0,0,0.25)); margin-bottom: 4px;">
                 <span class="subtitle" style="color: #e8f5e9; font-weight: 600; font-size: 15px; text-shadow: 0 1px 3px rgba(0,0,0,0.6);">Vezetői irányítópult</span>
             </div>
 
@@ -680,10 +716,10 @@
 
                 <!-- Table Footer Pagination Bar -->
                 <div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; background: #ffffff; border-top: 1px solid #e2e8f0; flex-wrap: wrap; gap: 12px;">
-                    <span id="electricitySummaryCount" style="color: #64748b; font-size: 13px; font-weight: 500;">Összesen: 0 bejegyzés</span>
+                    <span id="electricitySummaryCount" class="summary-count-label">Összesen: 0 bejegyzés</span>
                     <div id="electricityPaginationControls" class="pagination-controls"></div>
                     <div>
-                        <label style="color: #64748b; font-size: 13px; font-weight: 500;">Mutass:
+                        <label class="summary-count-label">Mutass:
                             <select id="electricityPageSize" onchange="currentElectricityPage=1; renderTable();" style="padding: 4px 8px; border-radius: 6px; border: 1px solid #cbd5e1; background: #ffffff; color: #0f172a; font-size: 13px;">
                                 <option value="10">10 sor</option>
                                 <option value="25" selected>25 sor</option>
@@ -1106,11 +1142,11 @@
             </div>
             <div style="margin-bottom: 12px; text-align: left;">
                 <label style="display: block; font-size: 12px; font-weight: bold; margin-bottom: 4px; color: #64748b;">Előző Óraállás (kWh)</label>
-                <input type="number" id="editPrevDayKwh" step="1" placeholder="" style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid #cbd5e1; font-size: 15px; font-weight: bold; color: #475569; box-sizing: border-box;">
+                <input type="number" id="editPrevDayKwh" step="1" placeholder="" class="modal-kwh-input">
             </div>
             <div style="margin-bottom: 12px; text-align: left;">
                 <label style="display: block; font-size: 12px; font-weight: bold; margin-bottom: 4px; color: #333;">Leolvasott Óraállás (kWh)</label>
-                <input type="number" id="editDayKwh" step="1" required style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid #1565c0; font-size: 16px; font-weight: bold; color: #1565c0; box-sizing: border-box;">
+                <input type="number" id="editDayKwh" step="1" required class="modal-kwh-input">
             </div>
             <div style="margin-bottom: 12px; text-align: left;">
                 <label style="display: block; font-size: 12px; font-weight: bold; margin-bottom: 4px; color: #555;">Leolvasás Dátuma</label>
@@ -1126,7 +1162,7 @@
             </div>
             <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px;">
                 <button onclick="closeEditModal()" style="background: #e0e0e0; color: #333; border: none; padding: 10px 18px; border-radius: 6px; font-weight: bold; cursor: pointer;">Mégse</button>
-                <button onclick="saveEditFromWeb()" style="background: #1b5e20; color: white; border: none; padding: 10px 22px; border-radius: 6px; font-weight: bold; cursor: pointer;">Mentés</button>
+                <button onclick="saveEditFromWeb()" class="btn-modal-save">Mentés</button>
             </div>
         </div>
     </div>
@@ -1218,7 +1254,7 @@
             <input type="hidden" id="editHistoryStreet">
             <div style="margin-bottom: 12px; text-align: left;">
                 <label style="display: block; font-size: 12px; font-weight: bold; margin-bottom: 4px; color: #555;">Leolvasott Óraállás (kWh)</label>
-                <input type="number" id="editHistoryKwh" step="1" required style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid #0077b6; font-size: 16px; font-weight: bold; color: #0077b6; box-sizing: border-box;">
+                <input type="number" id="editHistoryKwh" step="1" required class="modal-kwh-input">
             </div>
             <div style="margin-bottom: 12px; text-align: left;">
                 <label style="display: block; font-size: 12px; font-weight: bold; margin-bottom: 4px; color: #555;">Leolvasás Dátuma</label>
@@ -1234,7 +1270,7 @@
             </div>
             <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px;">
                 <button onclick="closeEditHistoryRecordModal()" style="background: #e0e0e0; color: #333; border: none; padding: 10px 18px; border-radius: 6px; font-weight: bold; cursor: pointer;">Mégse</button>
-                <button onclick="saveEditHistoryRecordFromWeb()" style="background: #0077b6; color: white; border: none; padding: 10px 22px; border-radius: 6px; font-weight: bold; cursor: pointer;">Mentés</button>
+                <button onclick="saveEditHistoryRecordFromWeb()" class="btn-modal-save">Mentés</button>
             </div>
         </div>
     </div>
@@ -1246,7 +1282,7 @@
             <p id="addHistoryRecordSubtitle" style="color: #475569; font-size: 13px; margin-top: 0; margin-bottom: 16px; font-weight: 600;"></p>
             <div style="margin-bottom: 12px; text-align: left;">
                 <label style="display: block; font-size: 12px; font-weight: bold; margin-bottom: 4px; color: #333;">Leolvasott Óraállás (kWh)</label>
-                <input type="number" id="addHistoryKwh" step="1" required placeholder="pl. 8797" style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid #15803d; font-size: 16px; font-weight: bold; color: #15803d; box-sizing: border-box;">
+                <input type="number" id="addHistoryKwh" step="1" required placeholder="pl. 8797" class="modal-kwh-input">
             </div>
             <div style="margin-bottom: 12px; text-align: left;">
                 <label style="display: block; font-size: 12px; font-weight: bold; margin-bottom: 4px; color: #333;">Leolvasás Dátuma</label>
@@ -1293,7 +1329,7 @@
             </div>
             <div style="margin-bottom: 12px; text-align: left;">
                 <label style="display: block; font-size: 12px; font-weight: bold; margin-bottom: 4px; color: #333;">Leolvasott Óraállás (kWh)</label>
-                <input type="number" id="addElecDayKwh" placeholder="" required style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid #1b5e20; font-size: 16px; font-weight: bold; color: #1b5e20; box-sizing: border-box;">
+                <input type="number" id="addElecDayKwh" placeholder="" required class="modal-kwh-input">
             </div>
             <div style="margin-bottom: 12px; text-align: left;">
                 <label style="display: block; font-size: 12px; font-weight: bold; margin-bottom: 4px; color: #555;">Leolvasás Dátuma</label>
@@ -1369,7 +1405,7 @@
             </div>
             <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px;">
                 <button onclick="closeCleaningEditModal()" style="background: #e0e0e0; color: #333; border: none; padding: 10px 18px; border-radius: 6px; font-weight: bold; cursor: pointer;">Mégse</button>
-                <button onclick="saveCleaningEditFromWeb()" style="background: #1b5e20; color: white; border: none; padding: 10px 22px; border-radius: 6px; font-weight: bold; cursor: pointer;">Mentés</button>
+                <button onclick="saveCleaningEditFromWeb()" class="btn-modal-save">Mentés</button>
             </div>
         </div>
     </div>
