@@ -241,7 +241,7 @@ function handleWebLogin(event) {
     tryNextCandidate(0);
 }
 
-const WEB_VERSION = "9.3";
+const WEB_VERSION = "10.1";
 let cachedWebVersion = WEB_VERSION;
 
 function compareVersions(v1, v2) {
@@ -411,9 +411,41 @@ function closeAboutModal() {
 }
 
 function closeAboutModalOnBackdrop(e) {
-    if (e.target && e.target.id === 'aboutModal') {
+    if (e && e.target && e.target.id === 'aboutModal') {
         closeAboutModal();
     }
+}
+
+function initGlobalBackdropClickListener() {
+    document.addEventListener('click', function(e) {
+        if (!e || !e.target) return;
+        const targetId = e.target.id;
+        if (!targetId) return;
+
+        const modalCloseHandlers = {
+            'addCustomStreetModal': closeAddCustomStreetModal,
+            'deleteCustomStreetModal': closeDeleteCustomStreetModal,
+            'editModal': closeEditModal,
+            'historyModal': closeHistoryModal,
+            'editHistoryRecordModal': closeEditHistoryRecordModal,
+            'addHistoryRecordModal': closeAddHistoryRecordModal,
+            'addElectricityModal': closeAddElectricityModal,
+            'locationCleaningHistoryModal': closeLocationCleaningHistoryModal,
+            'cleaningEditModal': closeCleaningEditModal,
+            'addCleaningModal': closeAddCleaningModal,
+            'addPumpModal': closeAddPumpModal,
+            'aboutModal': closeAboutModal,
+            'transferPumpModal': closeTransferPumpModal,
+            'passwordConfirmModal': function() {
+                const pwdModal = document.getElementById('passwordConfirmModal');
+                if (pwdModal) pwdModal.style.display = 'none';
+            }
+        };
+
+        if (typeof modalCloseHandlers[targetId] === 'function') {
+            modalCloseHandlers[targetId]();
+        }
+    });
 }
 
 function togglePasswordVisibility(inputId, btnId) {
@@ -571,8 +603,92 @@ function openEditModal(docId) {
     const noteElem = document.getElementById('editReadingNote');
     if (noteElem) noteElem.value = (primaryReading ? primaryReading.note : '') || '';
 
+    // Render Saved GPS Coordinate display & Delete Button
+    const coordKey = `${normTown}_${normStreet}`;
+    const savedCoord = streetCoordinatesMap[coordKey];
+    const savedCoordEl = document.getElementById('editSavedCoordDisplay');
+    const deleteBtnContainer = document.getElementById('editDeleteCoordBtnContainer');
+
+    if (savedCoordEl) {
+        if (savedCoord && savedCoord.latitude && savedCoord.longitude) {
+            savedCoordEl.innerHTML = `<span style="font-weight: bold;">📍 Lat: ${savedCoord.latitude.toFixed(6)}, Lng: ${savedCoord.longitude.toFixed(6)}</span>`;
+            if (deleteBtnContainer) deleteBtnContainer.style.display = 'block';
+        } else {
+            savedCoordEl.innerHTML = `<span>Még nincs GPS koordináta elmentve ehhez az átemelőhöz.</span>`;
+            if (deleteBtnContainer) deleteBtnContainer.style.display = 'none';
+        }
+    }
+
+    // Reset manual input fields
+    const latInput = document.getElementById('editLatInput');
+    const lngInput = document.getElementById('editLngInput');
+    if (latInput) latInput.value = '';
+    if (lngInput) lngInput.value = '';
+
     const modal = document.getElementById('editModal');
     if (modal) modal.style.display = 'flex';
+}
+
+function deleteStreetCoordinateFromWeb(town, street) {
+    if (!town || !street) {
+        town = document.getElementById('editSettlement') ? document.getElementById('editSettlement').value.trim() : '';
+        street = document.getElementById('editMeterName') ? document.getElementById('editMeterName').value.trim() : '';
+    }
+
+    if (!town || !street) return;
+
+    if (!confirm(`Biztosan törölni szeretnéd a GPS koordinátát ennél az átemelőnél (${town} • ${street})?`)) {
+        return;
+    }
+
+    const normTown = normalizeStreetName(town);
+    const normStreet = normalizeStreetName(street);
+    const coordKey = `${normTown}_${normStreet}`;
+
+    // Remove from local memory
+    delete streetCoordinatesMap[coordKey];
+
+    // Clear UI inputs & display
+    const savedCoordEl = document.getElementById('editSavedCoordDisplay');
+    if (savedCoordEl) {
+        savedCoordEl.innerHTML = `<span>Még nincs GPS koordináta elmentve ehhez az átemelőhöz.</span>`;
+    }
+    const deleteBtnContainer = document.getElementById('editDeleteCoordBtnContainer');
+    if (deleteBtnContainer) {
+        deleteBtnContainer.style.display = 'none';
+    }
+    const latInput = document.getElementById('editLatInput');
+    const lngInput = document.getElementById('editLngInput');
+    if (latInput) latInput.value = '';
+    if (lngInput) lngInput.value = '';
+
+    // Delete from Cloud Firestore street_coordinates collection
+    if (typeof firebase !== 'undefined' && firebase.firestore) {
+        try {
+            const db = firebase.firestore();
+            const coordDocId = `elec_${town}_${street}`.replace(/\s+/g, '_').replace(/\./g, '_').replace(/\//g, '_');
+
+            db.collection("street_coordinates").doc(coordDocId).delete()
+                .then(() => console.log("Sikeresen törölve a street_coordinates kollekcióból:", coordDocId))
+                .catch(e => console.warn("Firestore street_coordinates delete warning:", e));
+
+            db.collection("street_coordinates")
+                .where("settlementName", "==", town)
+                .where("streetName", "==", street)
+                .get()
+                .then(snapshot => {
+                    snapshot.forEach(doc => {
+                        doc.ref.delete().catch(e => console.warn("Delete coord doc error:", e));
+                    });
+                }).catch(e => console.warn("Query delete coord error:", e));
+
+        } catch (e) {
+            console.error("Firestore deleteStreetCoordinate error:", e);
+        }
+    }
+
+    renderTable();
+    alert(`GPS koordináta törölve (${town} • ${street})!`);
 }
 
 function closeEditModal() {
@@ -914,6 +1030,50 @@ async function saveEditFromWeb() {
                 .catch(e => console.error("Hiba a Firestore frissítésnél:", e));
         } catch (e) {
             console.error("Firebase update error:", e);
+        }
+    }
+
+    // Save Manual GPS Coordinate if filled with valid numbers
+    const latInputVal = document.getElementById('editLatInput') ? document.getElementById('editLatInput').value.trim() : '';
+    const lngInputVal = document.getElementById('editLngInput') ? document.getElementById('editLngInput').value.trim() : '';
+
+    if (latInputVal !== '' || lngInputVal !== '') {
+        const [pLat, pLng] = processManualGpsInput(latInputVal, lngInputVal);
+        if (pLat === null || pLng === null || pLat < -90 || pLat > 90 || pLng < -180 || pLng > 180) {
+            alert("Érvénytelen GPS koordináta! Szélesség (Lat): -90..90, Hosszúság (Lng): -180..180");
+            return;
+        }
+
+        const coordDocId = `elec_${settlementName}_${meterName}`.replace(/\s+/g, '_').replace(/\./g, '_').replace(/\//g, '_');
+        const coordPayload = {
+            settlementName: settlementName,
+            streetName: meterName,
+            latitude: pLat,
+            longitude: pLng,
+            timestamp: Date.now(),
+            userEmail: getLoggedInAdminEmail(),
+            userName: userName
+        };
+
+        const coordKey = `${normalizeStreetName(settlementName)}_${normalizeStreetName(meterName)}`;
+        streetCoordinatesMap[coordKey] = {
+            id: coordDocId,
+            settlementName: settlementName,
+            streetName: meterName,
+            latitude: pLat,
+            longitude: pLng,
+            timestamp: Date.now()
+        };
+
+        if (typeof firebase !== 'undefined' && firebase.firestore) {
+            try {
+                const db = firebase.firestore();
+                db.collection("street_coordinates").doc(coordDocId).set(coordPayload, { merge: true })
+                    .then(() => console.log("Sikeresen mentve a street_coordinates kollekcióba:", coordDocId))
+                    .catch(e => console.error("Hiba a street_coordinates mentésnél:", e));
+            } catch (e) {
+                console.error("Firestore street_coordinates save error:", e);
+            }
         }
     }
 
@@ -2420,8 +2580,8 @@ function renderPumpTable() {
             <td><strong>${item.dateString || '2026. 11. 11.'}</strong></td>
             <td><span class="settlement-badge">${item.settlementName || 'Apaj'}</span></td>
             <td><strong>${item.streetName || 'Helyszín'}</strong></td>
-            <td>${p1StatusBadge} ${p1Details ? '<span style="color: #334155; font-size: 13px; font-weight: 500; margin-left: 6px;">(' + p1Details + ')</span>' : ''}</td>
-            <td>${p2StatusBadge} ${p2Details ? '<span style="color: #334155; font-size: 13px; font-weight: 500; margin-left: 6px;">(' + p2Details + ')</span>' : ''}</td>
+            <td>${p1StatusBadge} ${p1Details ? '<span class="pump-details-text">(' + p1Details + ')</span>' : ''}</td>
+            <td>${p2StatusBadge} ${p2Details ? '<span class="pump-details-text">(' + p2Details + ')</span>' : ''}</td>
             <td style="color: #334155; font-size: 13px; font-weight: 500;">${item.note || '-'}</td>
             <td style="white-space: nowrap;"><strong class="uploader-name-cell">${item.userName && String(item.userName).trim() !== '' ? item.userName : '-'}</strong></td>
         `;
@@ -2429,6 +2589,43 @@ function renderPumpTable() {
     });
 
     applySavedColumnConfigToTable('bviz_cols_szivattyu');
+}
+
+let streetCoordinatesMap = {};
+
+function processManualGpsInput(latVal, lngVal) {
+    const combined = ((latVal || '') + " " + (lngVal || '')).trim();
+    const numbers = combined.split(/[,;\s]+/).map(n => parseFloat(n.replace(',', '.'))).filter(n => !isNaN(n));
+    if (numbers.length >= 2) {
+        const first = numbers[0];
+        const second = numbers[1];
+        if (first >= -90 && first <= 90 && second >= -180 && second <= 180) {
+            return [first, second];
+        }
+    } else {
+        const latNum = parseFloat((latVal || '').trim().replace(',', '.'));
+        const lngNum = parseFloat((lngVal || '').trim().replace(',', '.'));
+        if (!isNaN(latNum) && !isNaN(lngNum) && latNum >= -90 && latNum <= 90 && lngNum >= -180 && lngNum <= 180) {
+            return [latNum, lngNum];
+        }
+    }
+    return [null, null];
+}
+
+function handleWebGpsPasteInput(currentEl, otherInputId) {
+    if (!currentEl) return;
+    const val = currentEl.value.trim();
+    if (val.includes(',') || val.includes(';') || val.includes(' ')) {
+        const otherEl = document.getElementById(otherInputId);
+        const otherVal = otherEl ? otherEl.value.trim() : '';
+        const [pLat, pLng] = processManualGpsInput(val, otherVal);
+        if (pLat !== null && pLng !== null) {
+            const latEl = document.getElementById('editLatInput');
+            const lngEl = document.getElementById('editLngInput');
+            if (latEl) latEl.value = pLat.toFixed(6);
+            if (lngEl) lngEl.value = pLng.toFixed(6);
+        }
+    }
 }
 
 function initDashboard() {
@@ -2442,6 +2639,32 @@ function initDashboard() {
     if (typeof firebase !== 'undefined') {
         try {
             const db = firebase.firestore();
+
+            // GPS koordináták élő szinkronizálása (Android appal közös adatbázis)
+            db.collection("street_coordinates").onSnapshot((snapshot) => {
+                streetCoordinatesMap = {};
+                snapshot.forEach((doc) => {
+                    const data = doc.data() || {};
+                    const town = String(data.settlementName || data.telepules || '').trim();
+                    const street = String(data.streetName || data.utca || '').trim();
+                    const lat = Number(data.latitude) || 0.0;
+                    const lng = Number(data.longitude) || 0.0;
+                    const ts = Number(data.timestamp) || 0;
+                    if (town && street && lat !== 0.0 && lng !== 0.0) {
+                        const key = `${normalizeStreetName(town)}_${normalizeStreetName(street)}`;
+                        streetCoordinatesMap[key] = {
+                            id: doc.id,
+                            settlementName: town,
+                            streetName: street,
+                            latitude: lat,
+                            longitude: lng,
+                            timestamp: ts
+                        };
+                    }
+                });
+            }, (error) => {
+                console.warn("Firestore street_coordinates snapshot warning:", error);
+            });
 
             // Törölt átemelők élő szinkronizálása
             db.collection("deleted_streets").onSnapshot((snapshot) => {
@@ -2958,11 +3181,11 @@ function promptTransferWarehousePump(pumpIdx) {
 
     modal.innerHTML = `
         <div class="visual-modal-card" style="background: #ffffff; padding: 24px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.25); width: 100%; max-width: 480px; text-align: center; border: 1px solid #cbd5e1; box-sizing: border-box;">
-            <div style="background: rgba(2, 132, 199, 0.1); width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 12px auto;">
-                <span style="font-size: 26px; color: #0284c7;">⇄</span>
+            <div style="background: rgba(31, 110, 42, 0.1); width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 12px auto;">
+                <span style="font-size: 26px; color: #1f6e2a;">⇄</span>
             </div>
             <h3 style="font-size: 18px; font-weight: bold; margin: 0 0 6px 0;" class="wh-card-title">Beépítés a Szivattyúkhoz</h3>
-            <p style="font-size: 13px; font-weight: bold; color: #0284c7; margin: 0 0 14px 0;">Célhelyszín kiválasztása</p>
+            <p style="font-size: 13px; font-weight: bold; color: #1f6e2a; margin: 0 0 14px 0;">Célhelyszín kiválasztása</p>
 
             ${sourcePickerHTML}
 
@@ -2984,10 +3207,10 @@ function promptTransferWarehousePump(pumpIdx) {
             </p>
 
             <div style="display: flex; gap: 12px; margin-bottom: 16px;">
-                <button onclick="executeTransferWarehousePump(1)" style="flex: 1; background: #0284c7; color: white; border: none; padding: 12px 14px; border-radius: 10px; font-size: 13.5px; font-weight: bold; cursor: pointer; box-shadow: 0 2px 6px rgba(2,132,199,0.3);">
+                <button onclick="executeTransferWarehousePump(1)" style="flex: 1; background: #1f6e2a; color: white; border: none; padding: 12px 14px; border-radius: 10px; font-size: 13.5px; font-weight: bold; cursor: pointer; box-shadow: 0 2px 6px rgba(31,110,42,0.3);">
                     1. sz. Szivattyú helyére
                 </button>
-                <button onclick="executeTransferWarehousePump(2)" style="flex: 1; background: #0284c7; color: white; border: none; padding: 12px 14px; border-radius: 10px; font-size: 14px; font-weight: bold; cursor: pointer; box-shadow: 0 2px 6px rgba(2,132,199,0.3);">
+                <button onclick="executeTransferWarehousePump(2)" style="flex: 1; background: #1f6e2a; color: white; border: none; padding: 12px 14px; border-radius: 10px; font-size: 14px; font-weight: bold; cursor: pointer; box-shadow: 0 2px 6px rgba(31,110,42,0.3);">
                     2. sz. Szivattyú helyére
                 </button>
             </div>
@@ -3299,7 +3522,7 @@ function renderPumpWarehouseTable() {
                 if (activePumps.length > 0) {
                     pumpsSummary = activePumps.map((p, i) => {
                         const parts = [p.type, p.model, p.serial, p.impeller ? `j.k: ${p.impeller}` : '', p.owner ? `tul: ${p.owner}` : ''].filter(Boolean).join(' | ');
-                        return `<div><strong>${i + 1}.</strong> ${parts || 'Tartalék szivattyú'}</div>`;
+                        return `<div style="font-size: 14.5px; font-weight: 700;"><strong>${i + 1}.</strong> ${parts || 'Tartalék szivattyú'}</div>`;
                     }).join('');
                 }
             }
@@ -3368,7 +3591,7 @@ function renderPumpWarehouseTable() {
             <td><span class="settlement-badge">${item.town}</span></td>
             <td><strong>${item.street}</strong></td>
             <td>${item.statusBadge}</td>
-            <td style="font-size: 13px; font-weight: 500;">${item.pumpsSummary}</td>
+            <td class="pump-summary-cell">${item.pumpsSummary}</td>
             <td style="color: #334155; font-size: 13px; font-weight: 500;">${item.note}</td>
             <td style="white-space: nowrap;"><strong class="uploader-name-cell">${item.userName && String(item.userName).trim() !== '' ? item.userName : '-'}</strong></td>
         `;
@@ -5778,4 +6001,5 @@ function updateThemeButtonUI(isDark) {
 document.addEventListener('DOMContentLoaded', () => {
     checkWebSession();
     initWebTheme();
+    initGlobalBackdropClickListener();
 });

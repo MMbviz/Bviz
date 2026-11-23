@@ -82,8 +82,8 @@
         .btn-action-amber:hover { background: #d97706 !important; }
         .btn-action-green { background: #1b5e20 !important; color: #ffffff !important; }
         .btn-action-green:hover { background: #144918 !important; }
-        .btn-action-blue { background: #0077b6 !important; color: #ffffff !important; }
-        .btn-action-blue:hover { background: #0284c7 !important; }
+        .btn-action-blue { background: #1f6e2a !important; color: #ffffff !important; }
+        .btn-action-blue:hover { background: #15803d !important; }
         .btn-action-red { background: #e53935 !important; color: #ffffff !important; }
         .btn-action-red:hover { background: #c62828 !important; }
 
@@ -368,6 +368,29 @@
             box-shadow: 0 15px 40px rgba(0,0,0,0.9) !important;
         }
 
+        body.dark-theme .edit-gps-card {
+            background: #0f172a !important;
+            border-color: #0284c7 !important;
+        }
+
+        body.dark-theme .edit-gps-card-label {
+            color: #38bdf8 !important;
+        }
+
+        body.dark-theme .edit-gps-card-val {
+            color: #ffffff !important;
+        }
+
+        body.dark-theme .edit-gps-sublabel {
+            color: #94a3b8 !important;
+        }
+
+        body.dark-theme .edit-gps-input {
+            background: #040810 !important;
+            color: #ffffff !important;
+            border-color: #0284c7 !important;
+        }
+
         body.dark-theme .btn-history-pill {
             background: rgba(2, 132, 199, 0.15) !important;
             border-color: #0284c7 !important;
@@ -598,7 +621,7 @@
                     <button id="webPrimaryActionButton" class="top-action-btn btn-action-green" onclick="openAddElectricityModal()" style="background: #1b5e20 !important; color: #ffffff !important; display: none;" title="Új esemény rögzítése manuálisan a vezetői felületről.">
                         ➕ Új Leolvasás
                     </button>
-                    <button class="top-action-btn btn-action-blue" onclick="openAddCustomStreetModal()" style="background: #0077b6 !important; color: #ffffff !important;" title="Új szennyvíz-átemelő (település és utca) felvétele a rendszerbe — azonnal megjelenik a weboldalon és a telefonos alkalmazásban is.">
+                    <button class="top-action-btn btn-action-blue" onclick="openAddCustomStreetModal()" style="background: linear-gradient(135deg, #0077b6, #0284c7) !important; color: #ffffff !important;" title="Új szennyvíz-átemelő (település és utca) felvétele a rendszerbe — azonnal megjelenik a weboldalon és a telefonos alkalmazásban is.">
                         ➕ Új átemelő
                     </button>
                     <button class="top-action-btn btn-action-red" onclick="openDeleteCustomStreetModal()" style="background: #e53935 !important; color: #ffffff !important;" title="Meglévő átemelő (utca) végleges törlése az adatbázisból és az összes nyilvántartási fülről.">
@@ -1065,8 +1088,9 @@
 
     <!-- Add Custom Pumping Station Street Modal -->
     <div id="addCustomStreetModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); justify-content: center; align-items: center; z-index: 9999;">
-        <div style="background: #ffffff; padding: 28px 24px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); width: 100%; max-width: 440px; border-top: 5px solid #0077b6;">
-            <h2 style="color: #0077b6; margin-bottom: 16px; font-size: 20px;">🏭 Új Átemelő / Utca Létrehozása</h2>
+        <div style="background: #ffffff; padding: 28px 24px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); width: 100%; max-width: 440px; border-top: 5px solid #1f6e2a; position: relative;">
+            <button type="button" onclick="closeAddCustomStreetModal()" class="btn-modal-top-close" title="Ablak bezárása">✕ Bezárás</button>
+            <h2 style="color: #1f6e2a; margin-bottom: 16px; font-size: 20px;">🏭 Új Átemelő / Utca Létrehozása</h2>
             <div style="margin-bottom: 14px; text-align: left;">
                 <label style="display: block; font-size: 12px; font-weight: bold; margin-bottom: 4px; color: #555;">Település kiválasztása</label>
                 <select id="customTownSelect" onchange="toggleCustomTownInput()" style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid #ccc; font-size: 14px; box-sizing: border-box; background: #fff;">
@@ -1089,14 +1113,15 @@
             </div>
             <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px;">
                 <button onclick="closeAddCustomStreetModal()" style="background: #e0e0e0; color: #333; border: none; padding: 10px 18px; border-radius: 6px; font-weight: bold; cursor: pointer;">Mégse</button>
-                <button onclick="saveCustomStreetFromWeb()" style="background: #0077b6; color: white; border: none; padding: 10px 22px; border-radius: 6px; font-weight: bold; cursor: pointer;">Mentés & Szinkronizálás ✔</button>
+                <button onclick="saveCustomStreetFromWeb()" style="background: #1f6e2a; color: white; border: none; padding: 10px 22px; border-radius: 6px; font-weight: bold; cursor: pointer;">Mentés & Szinkronizálás ✔</button>
             </div>
         </div>
     </div>
 
     <!-- Delete Custom Pumping Station Street Modal -->
     <div id="deleteCustomStreetModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); justify-content: center; align-items: center; z-index: 9999;">
-        <div style="background: #ffffff; padding: 28px 24px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); width: 100%; max-width: 440px; border-top: 5px solid #e53935;">
+        <div style="background: #ffffff; padding: 28px 24px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); width: 100%; max-width: 440px; border-top: 5px solid #e53935; position: relative;">
+            <button type="button" onclick="closeDeleteCustomStreetModal()" class="btn-modal-top-close" title="Ablak bezárása">✕ Bezárás</button>
             <h2 style="color: #e53935; margin-bottom: 16px; font-size: 20px;">🗑 Átemelő / Utca Végleges Törlése</h2>
             <div style="margin-bottom: 14px; text-align: left;">
                 <label style="display: block; font-size: 12px; font-weight: bold; margin-bottom: 4px; color: #555;">Település kiválasztása</label>
@@ -1127,40 +1152,90 @@
 
     <!-- Edit Reading Modal -->
     <div id="editModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); justify-content: center; align-items: center; z-index: 9999;">
-        <div style="background: #ffffff; padding: 28px 24px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); width: 100%; max-width: 440px; border-top: 5px solid #1b5e20;">
+        <div class="edit-modal-content" style="background: #ffffff; padding: 24px 28px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.25); width: 100%; max-width: 720px; border: 1px solid #cbd5e1; border-top: 5px solid #1b5e20; position: relative;">
+            <button type="button" onclick="closeEditModal()" class="btn-modal-top-close" title="Ablak bezárása">✕ Bezárás</button>
             <h2 style="color: #1b5e20; margin-bottom: 16px; font-size: 20px;">✏️ Leolvasás Szerkesztése</h2>
             <input type="hidden" id="editReadingId">
             <input type="hidden" id="editOriginalSettlement">
             <input type="hidden" id="editOriginalMeterName">
-            <div style="margin-bottom: 12px; text-align: left;">
-                <label style="display: block; font-size: 12px; font-weight: bold; margin-bottom: 4px; color: #555;">Település</label>
-                <input type="text" id="editSettlement" style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid #ccc; font-size: 14px; box-sizing: border-box;">
+
+            <!-- Two Column Form Grid -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; margin-bottom: 12px;" class="edit-modal-grid">
+                <!-- Left Column -->
+                <div style="text-align: left;">
+                    <label style="display: block; font-size: 12px; font-weight: bold; margin-bottom: 4px; color: #555;">Település</label>
+                    <input type="text" id="editSettlement" style="width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid #ccc; font-size: 14px; box-sizing: border-box;">
+                </div>
+                <!-- Right Column -->
+                <div style="text-align: left;">
+                    <label style="display: block; font-size: 12px; font-weight: bold; margin-bottom: 4px; color: #555;">Utca / Helyszín</label>
+                    <input type="text" id="editMeterName" style="width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid #ccc; font-size: 14px; box-sizing: border-box;">
+                </div>
+
+                <!-- Left Column -->
+                <div style="text-align: left;">
+                    <label style="display: block; font-size: 12px; font-weight: bold; margin-bottom: 4px; color: #64748b;">Előző Óraállás (kWh)</label>
+                    <input type="number" id="editPrevDayKwh" step="1" placeholder="" class="modal-kwh-input">
+                </div>
+                <!-- Right Column -->
+                <div style="text-align: left;">
+                    <label style="display: block; font-size: 12px; font-weight: bold; margin-bottom: 4px; color: #333;">Leolvasott Óraállás (kWh)</label>
+                    <input type="number" id="editDayKwh" step="1" required class="modal-kwh-input">
+                </div>
+
+                <!-- Left Column -->
+                <div style="text-align: left;">
+                    <label style="display: block; font-size: 12px; font-weight: bold; margin-bottom: 4px; color: #555;">Leolvasás Dátuma</label>
+                    <input type="text" id="editDateString" style="width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid #ccc; font-size: 14px; box-sizing: border-box;">
+                </div>
+                <!-- Right Column -->
+                <div style="text-align: left;">
+                    <label style="display: block; font-size: 12px; font-weight: bold; margin-bottom: 4px; color: #555;">Rögzítő Neve</label>
+                    <input type="text" id="editUserName" style="width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid #ccc; font-size: 14px; box-sizing: border-box;">
+                </div>
             </div>
+
+            <!-- Full Width: Megjegyzés -->
             <div style="margin-bottom: 12px; text-align: left;">
-                <label style="display: block; font-size: 12px; font-weight: bold; margin-bottom: 4px; color: #555;">Utca / Helyszín</label>
-                <input type="text" id="editMeterName" style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid #ccc; font-size: 14px; box-sizing: border-box;">
-            </div>
-            <div style="margin-bottom: 12px; text-align: left;">
-                <label style="display: block; font-size: 12px; font-weight: bold; margin-bottom: 4px; color: #64748b;">Előző Óraállás (kWh)</label>
-                <input type="number" id="editPrevDayKwh" step="1" placeholder="" class="modal-kwh-input">
-            </div>
-            <div style="margin-bottom: 12px; text-align: left;">
-                <label style="display: block; font-size: 12px; font-weight: bold; margin-bottom: 4px; color: #333;">Leolvasott Óraállás (kWh)</label>
-                <input type="number" id="editDayKwh" step="1" required class="modal-kwh-input">
-            </div>
-            <div style="margin-bottom: 12px; text-align: left;">
-                <label style="display: block; font-size: 12px; font-weight: bold; margin-bottom: 4px; color: #555;">Leolvasás Dátuma</label>
-                <input type="text" id="editDateString" style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid #ccc; font-size: 14px; box-sizing: border-box;">
-            </div>
-            <div style="margin-bottom: 12px; text-align: left;">
-                <label style="display: block; font-size: 12px; font-weight: bold; margin-bottom: 4px; color: #555;">Rögzítő Neve</label>
-                <input type="text" id="editUserName" style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid #ccc; font-size: 14px; box-sizing: border-box;">
-            </div>
-            <div style="margin-bottom: 16px; text-align: left;">
                 <label style="display: block; font-size: 12px; font-weight: bold; margin-bottom: 4px; color: #333;">Megjegyzés / Észrevételek</label>
-                <textarea id="editReadingNote" rows="2" style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid #1b5e20; font-size: 14px; box-sizing: border-box;"></textarea>
+                <textarea id="editReadingNote" rows="2" style="width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid #1b5e20; font-size: 14px; box-sizing: border-box;"></textarea>
             </div>
-            <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px;">
+
+            <!-- Full Width Two Column GPS Cards Row -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;" class="edit-gps-grid">
+                <!-- Block 1: Saved GPS Coordinate Display -->
+                <div class="edit-gps-card" style="text-align: left; padding: 10px 12px; border-radius: 10px; background: #e8f5e9; border: 1px solid #16a34a; display: flex; flex-direction: column; justify-content: space-between; gap: 6px;">
+                    <div>
+                        <label class="edit-gps-card-label" style="display: block; font-size: 12px; font-weight: bold; margin-bottom: 4px; color: #1f6e2a;">📍 Elmentett GPS koordináta:</label>
+                        <div id="editSavedCoordDisplay" class="edit-gps-card-val" style="font-size: 13px; font-weight: bold; color: #0f172a;">
+                            Még nincs GPS koordináta elmentve ehhez az átemelőhöz.
+                        </div>
+                    </div>
+                    <div id="editDeleteCoordBtnContainer" style="display: none; text-align: right;">
+                        <button type="button" onclick="deleteStreetCoordinateFromWeb()" style="background: #dc2626; color: #ffffff; border: none; padding: 5px 10px; border-radius: 6px; font-size: 11.5px; font-weight: bold; cursor: pointer; transition: all 0.2s ease; box-shadow: 0 2px 4px rgba(220,38,38,0.2);" title="GPS koordináta törlése az adatbázisból">
+                            🗑️ Koordináta törlése
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Block 2: Manual GPS Coordinate Entry -->
+                <div class="edit-gps-card" style="text-align: left; padding: 10px 12px; border-radius: 10px; background: #f8fafc; border: 1px solid #cbd5e1;">
+                    <label class="edit-gps-card-label" style="display: block; font-size: 12px; font-weight: bold; margin-bottom: 6px; color: #1f6e2a;">✍️ Kézi GPS koordináta megadása:</label>
+                    <div style="display: flex; gap: 6px;">
+                        <div style="flex: 1;">
+                            <label style="display: block; font-size: 11px; font-weight: bold; margin-bottom: 2px; color: #64748b;" class="edit-gps-sublabel">Szélesség (Lat)</label>
+                            <input type="text" id="editLatInput" placeholder="46.901234" oninput="handleWebGpsPasteInput(this, 'editLngInput')" autocomplete="off" spellcheck="false" style="width: 100%; padding: 6px 8px; border-radius: 6px; border: 1px solid #cbd5e1; font-size: 12.5px; font-weight: bold; box-sizing: border-box;" class="edit-gps-input">
+                        </div>
+                        <div style="flex: 1;">
+                            <label style="display: block; font-size: 11px; font-weight: bold; margin-bottom: 2px; color: #64748b;" class="edit-gps-sublabel">Hosszúság (Lng)</label>
+                            <input type="text" id="editLngInput" placeholder="19.123456" oninput="handleWebGpsPasteInput(this, 'editLatInput')" autocomplete="off" spellcheck="false" style="width: 100%; padding: 6px 8px; border-radius: 6px; border: 1px solid #cbd5e1; font-size: 12.5px; font-weight: bold; box-sizing: border-box;" class="edit-gps-input">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Modal Action Buttons -->
+            <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 14px;">
                 <button onclick="closeEditModal()" style="background: #e0e0e0; color: #333; border: none; padding: 10px 18px; border-radius: 6px; font-weight: bold; cursor: pointer;">Mégse</button>
                 <button onclick="saveEditFromWeb()" class="btn-modal-save">Mentés</button>
             </div>
@@ -1247,8 +1322,9 @@
 
     <!-- Edit Historical Record Modal -->
     <div id="editHistoryRecordModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); justify-content: center; align-items: center; z-index: 10000;">
-        <div style="background: #ffffff; padding: 28px 24px; border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,0.25); width: 100%; max-width: 440px; border-top: 5px solid #0077b6;">
-            <h2 style="color: #0077b6; margin-bottom: 16px; font-size: 20px;">✏️ Korábbi Leolvasás Szerkesztése</h2>
+        <div style="background: #ffffff; padding: 28px 24px; border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,0.25); width: 100%; max-width: 440px; border-top: 5px solid #1f6e2a; position: relative;">
+            <button type="button" onclick="closeEditHistoryRecordModal()" class="btn-modal-top-close" title="Ablak bezárása">✕ Bezárás</button>
+            <h2 style="color: #1f6e2a; margin-bottom: 16px; font-size: 20px;">✏️ Korábbi Leolvasás Szerkesztése</h2>
             <input type="hidden" id="editHistoryRecordId">
             <input type="hidden" id="editHistoryTown">
             <input type="hidden" id="editHistoryStreet">
@@ -1277,7 +1353,8 @@
 
     <!-- Add New Historical Record Modal -->
     <div id="addHistoryRecordModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); justify-content: center; align-items: center; z-index: 10001;">
-        <div style="background: #ffffff; padding: 28px 24px; border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,0.25); width: 100%; max-width: 440px; border-top: 5px solid #15803d;">
+        <div style="background: #ffffff; padding: 28px 24px; border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,0.25); width: 100%; max-width: 440px; border-top: 5px solid #15803d; position: relative;">
+            <button type="button" onclick="closeAddHistoryRecordModal()" class="btn-modal-top-close" title="Ablak bezárása">✕ Bezárás</button>
             <h2 style="color: #15803d; margin-bottom: 6px; font-size: 20px;">➕ Új Korábbi Előzmény Hozzáadása</h2>
             <p id="addHistoryRecordSubtitle" style="color: #475569; font-size: 13px; margin-top: 0; margin-bottom: 16px; font-weight: 600;"></p>
             <div style="margin-bottom: 12px; text-align: left;">
@@ -1305,7 +1382,8 @@
 
     <!-- Add Electricity Modal -->
     <div id="addElectricityModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); justify-content: center; align-items: center; z-index: 9999;">
-        <div style="background: #ffffff; padding: 28px 24px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); width: 100%; max-width: 440px; border-top: 5px solid #1b5e20;">
+        <div style="background: #ffffff; padding: 28px 24px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); width: 100%; max-width: 440px; border-top: 5px solid #1b5e20; position: relative;">
+            <button type="button" onclick="closeAddElectricityModal()" class="btn-modal-top-close" title="Ablak bezárása">✕ Bezárás</button>
             <h2 style="color: #1b5e20; margin-bottom: 16px; font-size: 20px;">⚡ Új Villanyóra Leolvasás Rögzítése</h2>
             <div style="margin-bottom: 12px; text-align: left;">
                 <label style="display: block; font-size: 12px; font-weight: bold; margin-bottom: 4px; color: #555;">Település</label>
@@ -1348,10 +1426,10 @@
 
     <!-- Location Cleaning History Modal -->
     <div id="locationCleaningHistoryModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); justify-content: center; align-items: center; z-index: 9999;">
-        <div style="background: #ffffff; padding: 28px 24px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); width: 100%; max-width: 680px; border-top: 5px solid #0077b6;">
+        <div style="background: #ffffff; padding: 28px 24px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); width: 100%; max-width: 680px; border-top: 5px solid #1f6e2a;">
             <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 14px;">
                 <div>
-                    <h2 id="locationCleaningHistoryTitle" style="color: #0077b6; font-size: 18px; margin: 0;">🚛 Település • Utca</h2>
+                    <h2 id="locationCleaningHistoryTitle" style="color: #1f6e2a; font-size: 18px; margin: 0;">🚛 Település • Utca</h2>
                     <p id="locationCleaningHistorySubtitle" style="color: #64748b; font-size: 13px; margin: 4px 0 0 0;">Előzmények betöltése...</p>
                 </div>
                 <button onclick="closeLocationCleaningHistoryModal()" style="background: transparent; border: none; font-size: 18px; font-weight: bold; color: #64748b; cursor: pointer;">✕</button>
@@ -1373,14 +1451,15 @@
             </div>
             <p style="color: #64748b; font-size: 11px; margin-top: 6px; text-align: center; margin-bottom: 14px;">💡 Tipp: Duplán kattintva bármelyik sorra átírhatod az adott korábbi takarítási adatot!</p>
             <div style="display: flex; justify-content: flex-end;">
-                <button onclick="closeLocationCleaningHistoryModal()" style="background: #0077b6; color: white; border: none; padding: 10px 22px; border-radius: 6px; font-weight: bold; cursor: pointer;">Bezárás</button>
+                <button onclick="closeLocationCleaningHistoryModal()" style="background: #1f6e2a; color: white; border: none; padding: 10px 22px; border-radius: 6px; font-weight: bold; cursor: pointer;">Bezárás</button>
             </div>
         </div>
     </div>
 
     <!-- Edit Cleaning Modal -->
     <div id="cleaningEditModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); justify-content: center; align-items: center; z-index: 9999;">
-        <div style="background: #ffffff; padding: 28px 24px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); width: 100%; max-width: 440px; border-top: 5px solid #1b5e20;">
+        <div style="background: #ffffff; padding: 28px 24px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); width: 100%; max-width: 440px; border-top: 5px solid #1b5e20; position: relative;">
+            <button type="button" onclick="closeCleaningEditModal()" class="btn-modal-top-close" title="Ablak bezárása">✕ Bezárás</button>
             <h2 style="color: #1b5e20; margin-bottom: 16px; font-size: 20px;">✏️ Takarítási Adat Szerkesztése</h2>
             <input type="hidden" id="editCleaningId">
             <div style="margin-bottom: 12px; text-align: left;">
@@ -1412,7 +1491,8 @@
 
     <!-- Add Cleaning Modal -->
     <div id="addCleaningModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); justify-content: center; align-items: center; z-index: 9999;">
-        <div style="background: #ffffff; padding: 28px 24px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); width: 100%; max-width: 440px; border-top: 5px solid #1b5e20;">
+        <div style="background: #ffffff; padding: 28px 24px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); width: 100%; max-width: 440px; border-top: 5px solid #1b5e20; position: relative;">
+            <button type="button" onclick="closeAddCleaningModal()" class="btn-modal-top-close" title="Ablak bezárása">✕ Bezárás</button>
             <h2 style="color: #1b5e20; margin-bottom: 16px; font-size: 20px;">🚛 Új Takarítás Rögzítése</h2>
             <div style="margin-bottom: 12px; text-align: left;">
                 <label style="display: block; font-size: 12px; font-weight: bold; margin-bottom: 4px; color: #555;">Település</label>
@@ -1455,7 +1535,8 @@
 
     <!-- Add Pump Modal -->
     <div id="addPumpModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); justify-content: center; align-items: center; z-index: 9999;">
-        <div style="background: #ffffff; padding: 28px 24px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); width: 100%; max-width: 480px; border-top: 5px solid #1b5e20;">
+        <div style="background: #ffffff; padding: 28px 24px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); width: 100%; max-width: 480px; border-top: 5px solid #1b5e20; position: relative;">
+            <button type="button" onclick="closeAddPumpModal()" class="btn-modal-top-close" title="Ablak bezárása">✕ Bezárás</button>
             <h2 style="color: #1b5e20; margin-bottom: 16px; font-size: 20px;">⚙️ Új Szivattyú Adat Rögzítése</h2>
             <div style="margin-bottom: 12px; text-align: left;">
                 <label style="display: block; font-size: 12px; font-weight: bold; margin-bottom: 4px; color: #555;">Település</label>
@@ -1581,8 +1662,9 @@
     <!-- About / System Info Modal -->
     <div id="aboutModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.65); justify-content: center; align-items: center; z-index: 9999; backdrop-filter: blur(4px);" onclick="closeAboutModalOnBackdrop(event)">
         <div class="about-modal-content" style="background: #ffffff; padding: 28px 24px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.25); width: 100%; max-width: 420px; text-align: center; border: 1px solid #cbd5e1; position: relative;">
-            <div style="background: rgba(0, 119, 182, 0.1); width: 56px; height: 56px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 12px auto;">
-                <span style="font-size: 28px; color: #0077b6;">ℹ️</span>
+            <button type="button" onclick="closeAboutModal()" class="btn-modal-top-close" title="Ablak bezárása">✕ Bezárás</button>
+            <div class="about-icon-circle">
+                <span class="about-icon-symbol">ℹ️</span>
             </div>
             <h3 style="font-size: 20px; font-weight: bold; margin: 0 0 6px 0;" class="about-modal-title">Bviz Üzemeltetési Rendszer</h3>
             <p style="font-size: 13px; color: #64748b; margin: 0 0 20px 0;" class="about-modal-subtitle">Névjegy & Rendszerinformáció</p>
@@ -1598,11 +1680,11 @@
                 </div>
                 <div id="aboutContactRow" style="display: flex; justify-content: space-between; padding: 8px 0;" class="about-info-row">
                     <span style="font-size: 13px; font-weight: 600; color: #64748b;" class="about-info-label">Kapcsolat:</span>
-                    <a id="aboutContactDisplay" href="javascript:void(0)" style="font-size: 13px; font-weight: bold; color: #0284c7; text-decoration: none;" class="about-info-link">—</a>
+                    <a id="aboutContactDisplay" href="javascript:void(0)" class="about-info-link">—</a>
                 </div>
             </div>
 
-            <button onclick="closeAboutModal()" style="width: 100%; background: #0077b6; color: white; border: none; padding: 12px; border-radius: 10px; font-size: 15px; font-weight: bold; cursor: pointer; box-shadow: 0 4px 10px rgba(0,119,182,0.25);">
+            <button onclick="closeAboutModal()" class="btn-about-close">
                 Bezárás
             </button>
         </div>
