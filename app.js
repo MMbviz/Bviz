@@ -2642,20 +2642,26 @@ async function migrateOldDoboseRecords(db) {
                 const st = String(data.meterName || data.streetName || data.utca || "").trim();
                 const normSt = normalizeStreetName(st);
                 if (town.toLowerCase() === "apaj" && normSt.includes("dobo") && (normSt.includes("ii") || normSt.includes("2"))) {
-                    if (st !== "II. számú Dobó I. u. (Játszótér)") {
-                        batch.update(doc.ref, {
-                            streetName: "II. számú Dobó I. u. (Játszótér)",
-                            meterName: "II. számú Dobó I. u. (Játszótér)",
-                            utca: "II. számú Dobó I. u. (Játszótér)"
-                        });
-                        count++;
+                    if (st === "II. számú Dobó I. u." || st.includes("II..")) {
+                        const dayKwh = data.dayKwh !== undefined ? data.dayKwh : data.currKwh;
+                        if (dayKwh === undefined || dayKwh === null || dayKwh === '' || dayKwh === '-' || dayKwh === 0 || data.dateString === '2026. 11. 11.') {
+                            batch.delete(doc.ref);
+                            count++;
+                        } else {
+                            batch.update(doc.ref, {
+                                streetName: "II. számú Dobó I. u. (Játszótér)",
+                                meterName: "II. számú Dobó I. u. (Játszótér)",
+                                utca: "II. számú Dobó I. u. (Játszótér)"
+                            });
+                            count++;
+                        }
                     }
                 }
             });
         }
         if (count > 0) {
             await batch.commit();
-            console.log(`✔ Migrated ${count} Apaj Dobó II documents to canonical name.`);
+            console.log(`✔ Wiped/Migrated ${count} old plain II. számú Dobó I. u. documents.`);
         }
     } catch (e) {
         console.warn("Migrate old Dobose warning:", e);
@@ -2747,7 +2753,8 @@ function initDashboard() {
                     const rawEmail = String(data.userEmail ?? "").trim().toLowerCase();
                     const rawName = String(data.userName ?? "").trim();
                     const settlement = String(data.settlementName || data.plantName || data.telepules || "Apaj").trim();
-                    const meter = String(data.meterName || data.streetName || data.utca || "Helyszín").trim();
+                    const rawMeter = String(data.meterName || data.streetName || data.utca || "Helyszín").trim();
+                    const meter = applyRename(settlement, rawMeter);
 
                     if (settlement && meter && meter !== "Helyszín") {
                         const key = `${normalizeStreetName(settlement)}_${normalizeStreetName(meter)}`;
@@ -2834,14 +2841,17 @@ function initDashboard() {
             db.collection("cleaning_records").onSnapshot((snapshot) => {
                 const list = [];
                 snapshot.forEach((doc) => {
-                    const data = doc.data();
+                    const data = doc.data() || {};
                     const rawEmail = (data.userEmail || "").trim().toLowerCase();
                     const rawName = (data.userName || "").trim();
+                    const settlement = String(data.settlementName || "Apaj").trim();
+                    const rawStreet = String(data.streetName || data.utca || "Helyszín").trim();
+                    const street = applyRename(settlement, rawStreet);
 
                     list.push({
                         id: doc.id,
-                        settlementName: data.settlementName || "Apaj",
-                        streetName: data.streetName || "Helyszín",
+                        settlementName: settlement,
+                        streetName: street,
                         dateString: data.dateString || "",
                         timestamp: Number(data.timestamp) || 0,
                         userEmail: rawEmail,
@@ -2858,14 +2868,17 @@ function initDashboard() {
             db.collection("pump_records").onSnapshot((snapshot) => {
                 const list = [];
                 snapshot.forEach((doc) => {
-                    const data = doc.data();
+                    const data = doc.data() || {};
                     const rawEmail = (data.userEmail || "").trim().toLowerCase();
                     const rawName = (data.userName || "").trim();
+                    const settlement = String(data.settlementName || "Apaj").trim();
+                    const rawStreet = String(data.streetName || data.utca || "Helyszín").trim();
+                    const street = applyRename(settlement, rawStreet);
 
                     list.push({
                         id: doc.id,
-                        settlementName: data.settlementName || "Apaj",
-                        streetName: data.streetName || "Helyszín",
+                        settlementName: settlement,
+                        streetName: street,
                         dateString: data.dateString || "",
                         timestamp: Number(data.timestamp) || 0,
                         pump1State: Number(data.pump1State || 0),
@@ -2894,14 +2907,17 @@ function initDashboard() {
             db.collection("pump_warehouse").onSnapshot((snapshot) => {
                 const list = [];
                 snapshot.forEach((doc) => {
-                    const data = doc.data();
+                    const data = doc.data() || {};
                     const rawEmail = (data.userEmail || "").trim().toLowerCase();
                     const rawName = (data.userName || "").trim();
+                    const settlement = String(data.settlementName || data.telepules || "Apaj").trim();
+                    const rawStreet = String(data.streetName || data.utca || "Helyszín").trim();
+                    const street = applyRename(settlement, rawStreet);
 
                     list.push({
                         id: doc.id,
-                        settlementName: data.settlementName || "Apaj",
-                        streetName: data.streetName || "Helyszín",
+                        settlementName: settlement,
+                        streetName: street,
                         dateString: data.dateString || "",
                         timestamp: Number(data.timestamp) || 0,
                         pumps: Array.isArray(data.pumps) ? data.pumps : [],
