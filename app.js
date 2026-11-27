@@ -26,7 +26,7 @@ let webSaveTimeout = null;
 
 // Törzsadatok: eredeti városok és utcák biztonsági másolata
 const DEFAULT_STREET_MAP_DATA = {
-    "Apaj": ["I. számú Dobó I. u.", "II. számú Dobó I. u.", "III. számú Tópart u."],
+    "Apaj": ["I. számú Dobó I. u.", "III. számú Tópart u."],
     "Kunszentmiklós": ["Balogh J. utca", "Bartók Béla utca", "Erkel Ferenc utca 16.", "Hevesi köz", "Hunyadi utca", "Kálvin tér", "Kossuth Lajos út", "Kun utca", "Nádas utca", "Óvoda utca", "Rákóczi utca", "Szabadság utca", "Szappanos L. utca", "Széchenyi utca"],
     "Apostag": ["Dunaegyházi út", "Petőfi Sándor utca", "Temető utca", "Víztorony"],
     "Dunavecse": ["Alkony utca", "Bajcsy-Zsilinszky utca", "Fő út", "Hársfa utca", "Külső Körút", "Liszt Ferenc tér", "Petőfi Sándor utca", "Rákóczi út"],
@@ -50,7 +50,7 @@ function parseKwhValue(val) {
 }
 
 const streetMapData = {
-    "Apaj": ["I. számú Dobó I. u.", "II. számú Dobó I. u.", "III. számú Tópart u."],
+    "Apaj": ["I. számú Dobó I. u.", "III. számú Tópart u."],
     "Kunszentmiklós": ["Balogh J. utca", "Bartók Béla utca", "Erkel Ferenc utca 16.", "Hevesi köz", "Hunyadi utca", "Kálvin tér", "Kossuth Lajos út", "Kun utca", "Nádas utca", "Óvoda utca", "Rákóczi utca", "Szabadság utca", "Szappanos L. utca", "Széchenyi utca"],
     "Apostag": ["Dunaegyházi út", "Petőfi Sándor utca", "Temető utca", "Víztorony"],
     "Dunavecse": ["Alkony utca", "Bajcsy-Zsilinszky utca", "Fő út", "Hársfa utca", "Külső Körút", "Liszt Ferenc tér", "Petőfi Sándor utca", "Rákóczi út"],
@@ -2628,6 +2628,35 @@ function handleWebGpsPasteInput(currentEl, otherInputId) {
     }
 }
 
+async function wipeSpecificApajStreet(db) {
+    if (!db) return;
+    const variants = ["ii szamu dobo i u", "ii. szamu dobo i. u.", "ii  szamu dobo i  u"];
+    try {
+        const collections = ["electricity_readings", "cleaning_records", "pump_records", "pump_warehouse", "street_coordinates", "custom_streets", "custom_street_order", "deleted_streets"];
+        const batch = db.batch();
+        let count = 0;
+        for (const col of collections) {
+            const snap = await db.collection(col).get();
+            snap.forEach(doc => {
+                const data = doc.data() || {};
+                const town = String(data.settlementName || data.plantName || data.telepules || "").trim();
+                const st = String(data.meterName || data.streetName || "").trim();
+                const normSt = normalizeStreetName(st);
+                if (town.toLowerCase() === "apaj" && variants.includes(normSt)) {
+                    batch.delete(doc.ref);
+                    count++;
+                }
+            });
+        }
+        if (count > 0) {
+            await batch.commit();
+            console.log(`✔ Successfully wiped ${count} documents for II számú Dobó I u in Apaj.`);
+        }
+    } catch (e) {
+        console.warn("Wipe specific Apaj street warning:", e);
+    }
+}
+
 function initDashboard() {
     if (dashboardInitialized) return;
     dashboardInitialized = true;
@@ -2639,6 +2668,7 @@ function initDashboard() {
     if (typeof firebase !== 'undefined') {
         try {
             const db = firebase.firestore();
+            wipeSpecificApajStreet(db);
 
             // GPS koordináták élő szinkronizálása (Android appal közös adatbázis)
             db.collection("street_coordinates").onSnapshot((snapshot) => {
@@ -2823,29 +2853,32 @@ function initDashboard() {
             db.collection("pump_records").onSnapshot((snapshot) => {
                 const list = [];
                 snapshot.forEach((doc) => {
-                    const data = doc.data();
-                    const rawEmail = (data.userEmail || "").trim().toLowerCase();
-                    const rawName = (data.userName || "").trim();
+                    const data = doc.data() || {};
+                    const rawEmail = String(data.userEmail || "").trim().toLowerCase();
+                    const rawName = String(data.userName || "").trim();
+                    const settlement = String(data.settlementName || data.telepules || "Apaj").trim();
+                    const rawStreet = String(data.streetName || data.utca || "Helyszín").trim();
+                    const street = applyRename(settlement, rawStreet);
 
                     list.push({
                         id: doc.id,
-                        settlementName: data.settlementName || "Apaj",
-                        streetName: data.streetName || "Helyszín",
-                        dateString: data.dateString || "",
+                        settlementName: settlement,
+                        streetName: street,
+                        dateString: String(data.dateString || "").trim(),
                         timestamp: Number(data.timestamp) || 0,
                         pump1State: Number(data.pump1State || 0),
-                        pump1Type: data.pump1Type || "",
-                        pump1Serial: data.pump1Serial || "",
-                        pump1Model: data.pump1Model || "",
-                        pump1Impeller: data.pump1Impeller || "",
-                        pump1Owner: data.pump1Owner || "",
+                        pump1Type: String(data.pump1Type || "").trim(),
+                        pump1Serial: String(data.pump1Serial || "").trim(),
+                        pump1Model: String(data.pump1Model || "").trim(),
+                        pump1Impeller: String(data.pump1Impeller || "").trim(),
+                        pump1Owner: String(data.pump1Owner || "").trim(),
                         pump2State: Number(data.pump2State || 0),
-                        pump2Type: data.pump2Type || "",
-                        pump2Serial: data.pump2Serial || "",
-                        pump2Model: data.pump2Model || "",
-                        pump2Impeller: data.pump2Impeller || "",
-                        pump2Owner: data.pump2Owner || "",
-                        note: data.note || "",
+                        pump2Type: String(data.pump2Type || "").trim(),
+                        pump2Serial: String(data.pump2Serial || "").trim(),
+                        pump2Model: String(data.pump2Model || "").trim(),
+                        pump2Impeller: String(data.pump2Impeller || "").trim(),
+                        pump2Owner: String(data.pump2Owner || "").trim(),
+                        note: String(data.note || data.megjegyzes || "").trim(),
                         userEmail: rawEmail,
                         userName: resolveDisplayName(rawName, rawEmail)
                     });
@@ -4494,11 +4527,16 @@ function updateDeleteCustomStreetDropdown() {
     if (!streetSelect) return;
     streetSelect.innerHTML = '';
 
-    ensureStreetMapDataIntegrity();
-    const streets = (streetMapData[town] || []).filter(st => st && !isDummyStreetName(st));
-    const uniqueStreets = streets.filter((v, i, a) => a.findIndex(t => normalizeStreetName(t) === normalizeStreetName(v)) === i);
+    const defaultStreets = (streetMapData[town] || []).filter(st => !isDummyStreetName(st));
+    const customFromPumps = pumpRecords.filter(r => (r.settlementName || '').trim().toLowerCase() === town.trim().toLowerCase()).map(r => r.streetName).filter(st => !isDummyStreetName(st));
+    const customFromElec = electricityReadings.filter(r => (r.settlementName || '').trim().toLowerCase() === town.trim().toLowerCase()).map(r => r.meterName).filter(st => !isDummyStreetName(st));
+    const customFromClean = cleaningRecords.filter(r => (r.settlementName || '').trim().toLowerCase() === town.trim().toLowerCase()).map(r => r.streetName).filter(st => !isDummyStreetName(st));
 
-    if (uniqueStreets.length === 0) {
+    const allStreets = [...defaultStreets, ...customFromPumps, ...customFromElec, ...customFromClean]
+        .filter(st => st && !isDummyStreetName(st))
+        .filter((v, i, a) => a.findIndex(t => t.toLowerCase() === v.toLowerCase()) === i);
+
+    if (allStreets.length === 0) {
         const opt = document.createElement('option');
         opt.value = '';
         opt.textContent = 'Nincs törölhető utca';
@@ -4506,7 +4544,7 @@ function updateDeleteCustomStreetDropdown() {
         return;
     }
 
-    uniqueStreets.forEach(st => {
+    allStreets.forEach(st => {
         const opt = document.createElement('option');
         opt.value = st;
         opt.textContent = st;
