@@ -26,7 +26,7 @@ let webSaveTimeout = null;
 
 // Törzsadatok: eredeti városok és utcák biztonsági másolata
 const DEFAULT_STREET_MAP_DATA = {
-    "Apaj": ["I. számú Dobó I. u.", "II. számú Dobó I. u.", "III. számú Tópart u."],
+    "Apaj": ["I. számú Dobó I. u.", "II. számú Dobó I. u. (Játszótér)", "III. számú Tópart u."],
     "Kunszentmiklós": ["Balogh J. utca", "Bartók Béla utca", "Erkel Ferenc utca 16.", "Hevesi köz", "Hunyadi utca", "Kálvin tér", "Kossuth Lajos út", "Kun utca", "Nádas utca", "Óvoda utca", "Rákóczi utca", "Szabadság utca", "Szappanos L. utca", "Széchenyi utca"],
     "Apostag": ["Dunaegyházi út", "Petőfi Sándor utca", "Temető utca", "Víztorony"],
     "Dunavecse": ["Alkony utca", "Bajcsy-Zsilinszky utca", "Fő út", "Hársfa utca", "Külső Körút", "Liszt Ferenc tér", "Petőfi Sándor utca", "Rákóczi út"],
@@ -50,7 +50,7 @@ function parseKwhValue(val) {
 }
 
 const streetMapData = {
-    "Apaj": ["I. számú Dobó I. u.", "II. számú Dobó I. u.", "III. számú Tópart u."],
+    "Apaj": ["I. számú Dobó I. u.", "II. számú Dobó I. u. (Játszótér)", "III. számú Tópart u."],
     "Kunszentmiklós": ["Balogh J. utca", "Bartók Béla utca", "Erkel Ferenc utca 16.", "Hevesi köz", "Hunyadi utca", "Kálvin tér", "Kossuth Lajos út", "Kun utca", "Nádas utca", "Óvoda utca", "Rákóczi utca", "Szabadság utca", "Szappanos L. utca", "Széchenyi utca"],
     "Apostag": ["Dunaegyházi út", "Petőfi Sándor utca", "Temető utca", "Víztorony"],
     "Dunavecse": ["Alkony utca", "Bajcsy-Zsilinszky utca", "Fő út", "Hársfa utca", "Külső Körút", "Liszt Ferenc tér", "Petőfi Sándor utca", "Rákóczi út"],
@@ -2628,6 +2628,40 @@ function handleWebGpsPasteInput(currentEl, otherInputId) {
     }
 }
 
+async function migrateOldDoboseRecords(db) {
+    if (!db) return;
+    try {
+        const collections = ["electricity_readings", "cleaning_records", "pump_records", "pump_warehouse", "street_coordinates"];
+        const batch = db.batch();
+        let count = 0;
+        for (const col of collections) {
+            const snap = await db.collection(col).get();
+            snap.forEach(doc => {
+                const data = doc.data() || {};
+                const town = String(data.settlementName || data.plantName || data.telepules || "").trim();
+                const st = String(data.meterName || data.streetName || data.utca || "").trim();
+                const normSt = normalizeStreetName(st);
+                if (town.toLowerCase() === "apaj" && normSt.includes("dobo") && (normSt.includes("ii") || normSt.includes("2"))) {
+                    if (st !== "II. számú Dobó I. u. (Játszótér)") {
+                        batch.update(doc.ref, {
+                            streetName: "II. számú Dobó I. u. (Játszótér)",
+                            meterName: "II. számú Dobó I. u. (Játszótér)",
+                            utca: "II. számú Dobó I. u. (Játszótér)"
+                        });
+                        count++;
+                    }
+                }
+            });
+        }
+        if (count > 0) {
+            await batch.commit();
+            console.log(`✔ Migrated ${count} Apaj Dobó II documents to canonical name.`);
+        }
+    } catch (e) {
+        console.warn("Migrate old Dobose warning:", e);
+    }
+}
+
 function initDashboard() {
     if (dashboardInitialized) return;
     dashboardInitialized = true;
@@ -2639,6 +2673,7 @@ function initDashboard() {
     if (typeof firebase !== 'undefined') {
         try {
             const db = firebase.firestore();
+            migrateOldDoboseRecords(db);
 
             // GPS koordináták élő szinkronizálása (Android appal közös adatbázis)
             db.collection("street_coordinates").onSnapshot((snapshot) => {
@@ -3712,6 +3747,20 @@ function exportWarehouseToExcel() {
 
     const dateStr = new Date().toISOString().slice(0, 10);
     XLSX.writeFile(wb, `Szivattyu_raktar_${dateStr}.xlsx`);
+}
+
+function applyRename(town, street) {
+    if (!street) return street;
+    const t = String(town || 'Apaj').trim();
+    const s = String(street).trim();
+    const normTown = normalizeStreetName(t);
+    const normStreet = normalizeStreetName(s);
+    if (normTown === 'apaj') {
+        if (normStreet.includes('dobo') && (normStreet.includes('ii') || normStreet.includes('2'))) {
+            return 'II. számú Dobó I. u. (Játszótér)';
+        }
+    }
+    return s;
 }
 
 function normalizeStreetName(str) {
