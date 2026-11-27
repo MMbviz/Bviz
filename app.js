@@ -4494,16 +4494,11 @@ function updateDeleteCustomStreetDropdown() {
     if (!streetSelect) return;
     streetSelect.innerHTML = '';
 
-    const defaultStreets = (streetMapData[town] || []).filter(st => !isDummyStreetName(st));
-    const customFromPumps = pumpRecords.filter(r => (r.settlementName || '').trim().toLowerCase() === town.trim().toLowerCase()).map(r => r.streetName).filter(st => !isDummyStreetName(st));
-    const customFromElec = electricityReadings.filter(r => (r.settlementName || '').trim().toLowerCase() === town.trim().toLowerCase()).map(r => r.meterName).filter(st => !isDummyStreetName(st));
-    const customFromClean = cleaningRecords.filter(r => (r.settlementName || '').trim().toLowerCase() === town.trim().toLowerCase()).map(r => r.streetName).filter(st => !isDummyStreetName(st));
+    ensureStreetMapDataIntegrity();
+    const streets = (streetMapData[town] || []).filter(st => st && !isDummyStreetName(st));
+    const uniqueStreets = streets.filter((v, i, a) => a.findIndex(t => normalizeStreetName(t) === normalizeStreetName(v)) === i);
 
-    const allStreets = [...defaultStreets, ...customFromPumps, ...customFromElec, ...customFromClean]
-        .filter(st => st && !isDummyStreetName(st))
-        .filter((v, i, a) => a.findIndex(t => t.toLowerCase() === v.toLowerCase()) === i);
-
-    if (allStreets.length === 0) {
+    if (uniqueStreets.length === 0) {
         const opt = document.createElement('option');
         opt.value = '';
         opt.textContent = 'Nincs törölhető utca';
@@ -4511,7 +4506,7 @@ function updateDeleteCustomStreetDropdown() {
         return;
     }
 
-    allStreets.forEach(st => {
+    uniqueStreets.forEach(st => {
         const opt = document.createElement('option');
         opt.value = st;
         opt.textContent = st;
