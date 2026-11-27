@@ -26,7 +26,7 @@ let webSaveTimeout = null;
 
 // Törzsadatok: eredeti városok és utcák biztonsági másolata
 const DEFAULT_STREET_MAP_DATA = {
-    "Apaj": ["I. számú Dobó I. u.", "III. számú Tópart u."],
+    "Apaj": ["I. számú Dobó I. u.", "II. számú Dobó I. u.", "III. számú Tópart u."],
     "Kunszentmiklós": ["Balogh J. utca", "Bartók Béla utca", "Erkel Ferenc utca 16.", "Hevesi köz", "Hunyadi utca", "Kálvin tér", "Kossuth Lajos út", "Kun utca", "Nádas utca", "Óvoda utca", "Rákóczi utca", "Szabadság utca", "Szappanos L. utca", "Széchenyi utca"],
     "Apostag": ["Dunaegyházi út", "Petőfi Sándor utca", "Temető utca", "Víztorony"],
     "Dunavecse": ["Alkony utca", "Bajcsy-Zsilinszky utca", "Fő út", "Hársfa utca", "Külső Körút", "Liszt Ferenc tér", "Petőfi Sándor utca", "Rákóczi út"],
@@ -50,7 +50,7 @@ function parseKwhValue(val) {
 }
 
 const streetMapData = {
-    "Apaj": ["I. számú Dobó I. u.", "III. számú Tópart u."],
+    "Apaj": ["I. számú Dobó I. u.", "II. számú Dobó I. u.", "III. számú Tópart u."],
     "Kunszentmiklós": ["Balogh J. utca", "Bartók Béla utca", "Erkel Ferenc utca 16.", "Hevesi köz", "Hunyadi utca", "Kálvin tér", "Kossuth Lajos út", "Kun utca", "Nádas utca", "Óvoda utca", "Rákóczi utca", "Szabadság utca", "Szappanos L. utca", "Széchenyi utca"],
     "Apostag": ["Dunaegyházi út", "Petőfi Sándor utca", "Temető utca", "Víztorony"],
     "Dunavecse": ["Alkony utca", "Bajcsy-Zsilinszky utca", "Fő út", "Hársfa utca", "Külső Körút", "Liszt Ferenc tér", "Petőfi Sándor utca", "Rákóczi út"],
@@ -1840,7 +1840,7 @@ function saveCurrentVisualPump(shouldReRender = false) {
         renderVisualCardDOM(p1Type, p1Serial, p1Model, p1Impeller, p1Owner, p2Type, p2Serial, p2Model, p2Impeller, p2Owner, pNote);
     }
 
-    const docId = `${currentVisualTown}_${currentVisualStreet}`.replace(/\s+/g, '_').replace(/\./g, '_').replace(/\//g, '_');
+    const docId = `pump_${cleanDocIdPart(currentVisualTown)}_${cleanDocIdPart(currentVisualStreet)}`;
     const dateStr = new Date().toLocaleDateString('hu-HU', { year: 'numeric', month: '2-digit', day: '2-digit' }).replace(/\//g, '. ');
 
     const payload = {
@@ -2628,35 +2628,6 @@ function handleWebGpsPasteInput(currentEl, otherInputId) {
     }
 }
 
-async function wipeSpecificApajStreet(db) {
-    if (!db) return;
-    const variants = ["ii szamu dobo i u", "ii. szamu dobo i. u.", "ii  szamu dobo i  u"];
-    try {
-        const collections = ["electricity_readings", "cleaning_records", "pump_records", "pump_warehouse", "street_coordinates", "custom_streets", "custom_street_order", "deleted_streets"];
-        const batch = db.batch();
-        let count = 0;
-        for (const col of collections) {
-            const snap = await db.collection(col).get();
-            snap.forEach(doc => {
-                const data = doc.data() || {};
-                const town = String(data.settlementName || data.plantName || data.telepules || "").trim();
-                const st = String(data.meterName || data.streetName || "").trim();
-                const normSt = normalizeStreetName(st);
-                if (town.toLowerCase() === "apaj" && variants.includes(normSt)) {
-                    batch.delete(doc.ref);
-                    count++;
-                }
-            });
-        }
-        if (count > 0) {
-            await batch.commit();
-            console.log(`✔ Successfully wiped ${count} documents for II számú Dobó I u in Apaj.`);
-        }
-    } catch (e) {
-        console.warn("Wipe specific Apaj street warning:", e);
-    }
-}
-
 function initDashboard() {
     if (dashboardInitialized) return;
     dashboardInitialized = true;
@@ -2668,7 +2639,6 @@ function initDashboard() {
     if (typeof firebase !== 'undefined') {
         try {
             const db = firebase.firestore();
-            wipeSpecificApajStreet(db);
 
             // GPS koordináták élő szinkronizálása (Android appal közös adatbázis)
             db.collection("street_coordinates").onSnapshot((snapshot) => {
@@ -2853,32 +2823,29 @@ function initDashboard() {
             db.collection("pump_records").onSnapshot((snapshot) => {
                 const list = [];
                 snapshot.forEach((doc) => {
-                    const data = doc.data() || {};
-                    const rawEmail = String(data.userEmail || "").trim().toLowerCase();
-                    const rawName = String(data.userName || "").trim();
-                    const settlement = String(data.settlementName || data.telepules || "Apaj").trim();
-                    const rawStreet = String(data.streetName || data.utca || "Helyszín").trim();
-                    const street = applyRename(settlement, rawStreet);
+                    const data = doc.data();
+                    const rawEmail = (data.userEmail || "").trim().toLowerCase();
+                    const rawName = (data.userName || "").trim();
 
                     list.push({
                         id: doc.id,
-                        settlementName: settlement,
-                        streetName: street,
-                        dateString: String(data.dateString || "").trim(),
+                        settlementName: data.settlementName || "Apaj",
+                        streetName: data.streetName || "Helyszín",
+                        dateString: data.dateString || "",
                         timestamp: Number(data.timestamp) || 0,
                         pump1State: Number(data.pump1State || 0),
-                        pump1Type: String(data.pump1Type || "").trim(),
-                        pump1Serial: String(data.pump1Serial || "").trim(),
-                        pump1Model: String(data.pump1Model || "").trim(),
-                        pump1Impeller: String(data.pump1Impeller || "").trim(),
-                        pump1Owner: String(data.pump1Owner || "").trim(),
+                        pump1Type: data.pump1Type || "",
+                        pump1Serial: data.pump1Serial || "",
+                        pump1Model: data.pump1Model || "",
+                        pump1Impeller: data.pump1Impeller || "",
+                        pump1Owner: data.pump1Owner || "",
                         pump2State: Number(data.pump2State || 0),
-                        pump2Type: String(data.pump2Type || "").trim(),
-                        pump2Serial: String(data.pump2Serial || "").trim(),
-                        pump2Model: String(data.pump2Model || "").trim(),
-                        pump2Impeller: String(data.pump2Impeller || "").trim(),
-                        pump2Owner: String(data.pump2Owner || "").trim(),
-                        note: String(data.note || data.megjegyzes || "").trim(),
+                        pump2Type: data.pump2Type || "",
+                        pump2Serial: data.pump2Serial || "",
+                        pump2Model: data.pump2Model || "",
+                        pump2Impeller: data.pump2Impeller || "",
+                        pump2Owner: data.pump2Owner || "",
+                        note: data.note || "",
                         userEmail: rawEmail,
                         userName: resolveDisplayName(rawName, rawEmail)
                     });
@@ -2988,7 +2955,7 @@ function openWarehouseVisualView(town, street) {
     visualContainer.scrollIntoView({ behavior: 'smooth' });
 
     // Live fetch from Firestore to ensure 100% fresh data on open
-    const docId = `${currentWarehouseVisualTown}_${currentWarehouseVisualStreet}`.replace(/\s+/g, '_').replace(/\./g, '_').replace(/\//g, '_');
+    const docId = `wh_${cleanDocIdPart(currentWarehouseVisualTown)}_${cleanDocIdPart(currentWarehouseVisualStreet)}`;
     if (typeof firebase !== 'undefined') {
         try {
             firebase.firestore().collection("pump_warehouse").doc(docId).get()
@@ -3073,7 +3040,7 @@ function saveCurrentWarehousePump(shouldReRender = false) {
         renderWarehouseCardDOM(pNote);
     }
 
-    const docId = `${currentWarehouseVisualTown}_${currentWarehouseVisualStreet}`.replace(/\s+/g, '_').replace(/\./g, '_').replace(/\//g, '_');
+    const docId = `wh_${cleanDocIdPart(currentWarehouseVisualTown)}_${cleanDocIdPart(currentWarehouseVisualStreet)}`;
     const dateStr = new Date().toLocaleDateString('hu-HU', { year: 'numeric', month: '2-digit', day: '2-digit' }).replace(/\//g, '. ');
     const nowTs = Date.now();
 
@@ -3283,8 +3250,8 @@ function executeTransferWarehousePump(targetPos) {
     const pNoteEl = document.getElementById('webWhPNote');
     const pNote = pNoteEl ? pNoteEl.value : '';
 
-    const sourceDocId = `${currentWarehouseVisualTown}_${currentWarehouseVisualStreet}`.replace(/\s+/g, '_').replace(/\./g, '_').replace(/\//g, '_');
-    const targetDocId = `${targetTown}_${targetStreet}`.replace(/\s+/g, '_').replace(/\./g, '_').replace(/\//g, '_');
+    const sourceDocId = `wh_${cleanDocIdPart(currentWarehouseVisualTown)}_${cleanDocIdPart(currentWarehouseVisualStreet)}`;
+    const targetDocId = `pump_${cleanDocIdPart(targetTown)}_${cleanDocIdPart(targetStreet)}`;
 
     const sourceNormTown = normalizeStreetName(currentWarehouseVisualTown);
     const sourceNormStreet = normalizeStreetName(currentWarehouseVisualStreet);
@@ -3745,6 +3712,16 @@ function exportWarehouseToExcel() {
 
     const dateStr = new Date().toISOString().slice(0, 10);
     XLSX.writeFile(wb, `Szivattyu_raktar_${dateStr}.xlsx`);
+}
+
+function cleanDocIdPart(str) {
+    return String(str || '')
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9]/g, '_')
+        .replace(/_+/g, '_')
+        .replace(/^_+|_+$/g, '');
 }
 
 function normalizeStreetName(str) {
