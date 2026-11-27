@@ -934,23 +934,23 @@ body.dark-theme .btn-modal-save:hover {
 }
 
 .btn-close-hist {
-    background: #f1f5f9;
-    color: #334155;
-    border: 1px solid #cbd5e1;
-    padding: 8px 14px;
-    border-radius: 8px;
-    font-weight: bold;
-    cursor: pointer;
-    font-size: 13px;
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    transition: all 0.2s ease;
+    background: #1f6e2a !important;
+    color: #ffffff !important;
+    border: none !important;
+    padding: 8px 16px !important;
+    border-radius: 20px !important;
+    font-weight: bold !important;
+    cursor: pointer !important;
+    font-size: 13px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.15) !important;
+    transition: opacity 0.2s ease !important;
 }
 
 .btn-close-hist:hover {
-    background: #e2e8f0 !important;
-    color: #0f172a !important;
+    opacity: 0.9 !important;
 }
 
 .btn-add-hist {
@@ -1121,14 +1121,13 @@ body.dark-theme .btn-delete-all-hist:hover {
 }
 
 body.dark-theme .btn-close-hist {
-    background: #1e293b !important;
-    border-color: #334155 !important;
-    color: #e2e8f0 !important;
+    background: #0077B6 !important;
+    color: #ffffff !important;
+    border: none !important;
 }
 
 body.dark-theme .btn-close-hist:hover {
-    background: #334155 !important;
-    color: #ffffff !important;
+    opacity: 0.9 !important;
 }
 
 body.dark-theme .btn-add-hist {

@@ -1840,7 +1840,7 @@ function saveCurrentVisualPump(shouldReRender = false) {
         renderVisualCardDOM(p1Type, p1Serial, p1Model, p1Impeller, p1Owner, p2Type, p2Serial, p2Model, p2Impeller, p2Owner, pNote);
     }
 
-    const docId = `pump_${cleanDocIdPart(currentVisualTown)}_${cleanDocIdPart(currentVisualStreet)}`;
+    const docId = `${currentVisualTown}_${currentVisualStreet}`.replace(/\s+/g, '_').replace(/\./g, '_').replace(/\//g, '_');
     const dateStr = new Date().toLocaleDateString('hu-HU', { year: 'numeric', month: '2-digit', day: '2-digit' }).replace(/\//g, '. ');
 
     const payload = {
@@ -2714,7 +2714,7 @@ function initDashboard() {
                     const settlement = String(data.settlementName || data.plantName || data.telepules || "Apaj").trim();
                     const meter = String(data.meterName || data.streetName || data.utca || "Helyszín").trim();
 
-                    if (settlement && meter && settlement !== "Apaj" && meter !== "Helyszín") {
+                    if (settlement && meter && meter !== "Helyszín") {
                         const key = `${normalizeStreetName(settlement)}_${normalizeStreetName(meter)}`;
                         if (!deletedStreetsBlacklist.has(key)) {
                             if (!streetMapData[settlement]) streetMapData[settlement] = [];
@@ -2955,7 +2955,7 @@ function openWarehouseVisualView(town, street) {
     visualContainer.scrollIntoView({ behavior: 'smooth' });
 
     // Live fetch from Firestore to ensure 100% fresh data on open
-    const docId = `wh_${cleanDocIdPart(currentWarehouseVisualTown)}_${cleanDocIdPart(currentWarehouseVisualStreet)}`;
+    const docId = `${currentWarehouseVisualTown}_${currentWarehouseVisualStreet}`.replace(/\s+/g, '_').replace(/\./g, '_').replace(/\//g, '_');
     if (typeof firebase !== 'undefined') {
         try {
             firebase.firestore().collection("pump_warehouse").doc(docId).get()
@@ -3040,7 +3040,7 @@ function saveCurrentWarehousePump(shouldReRender = false) {
         renderWarehouseCardDOM(pNote);
     }
 
-    const docId = `wh_${cleanDocIdPart(currentWarehouseVisualTown)}_${cleanDocIdPart(currentWarehouseVisualStreet)}`;
+    const docId = `${currentWarehouseVisualTown}_${currentWarehouseVisualStreet}`.replace(/\s+/g, '_').replace(/\./g, '_').replace(/\//g, '_');
     const dateStr = new Date().toLocaleDateString('hu-HU', { year: 'numeric', month: '2-digit', day: '2-digit' }).replace(/\//g, '. ');
     const nowTs = Date.now();
 
@@ -3250,8 +3250,8 @@ function executeTransferWarehousePump(targetPos) {
     const pNoteEl = document.getElementById('webWhPNote');
     const pNote = pNoteEl ? pNoteEl.value : '';
 
-    const sourceDocId = `wh_${cleanDocIdPart(currentWarehouseVisualTown)}_${cleanDocIdPart(currentWarehouseVisualStreet)}`;
-    const targetDocId = `pump_${cleanDocIdPart(targetTown)}_${cleanDocIdPart(targetStreet)}`;
+    const sourceDocId = `${currentWarehouseVisualTown}_${currentWarehouseVisualStreet}`.replace(/\s+/g, '_').replace(/\./g, '_').replace(/\//g, '_');
+    const targetDocId = `${targetTown}_${targetStreet}`.replace(/\s+/g, '_').replace(/\./g, '_').replace(/\//g, '_');
 
     const sourceNormTown = normalizeStreetName(currentWarehouseVisualTown);
     const sourceNormStreet = normalizeStreetName(currentWarehouseVisualStreet);
@@ -3714,24 +3714,14 @@ function exportWarehouseToExcel() {
     XLSX.writeFile(wb, `Szivattyu_raktar_${dateStr}.xlsx`);
 }
 
-function cleanDocIdPart(str) {
-    return String(str || '')
-        .toLowerCase()
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .replace(/[^a-z0-9]/g, '_')
-        .replace(/_+/g, '_')
-        .replace(/^_+|_+$/g, '');
-}
-
 function normalizeStreetName(str) {
     if (str === undefined || str === null) return '';
     return String(str)
         .trim()
         .toLowerCase()
-        .replace(/_/g, ' ')
-        .replace(/\./g, '')
-        .replace(/\s+/g, ' ');
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9]/g, '');
 }
 
 function isDummyStreetName(str) {
@@ -4504,16 +4494,11 @@ function updateDeleteCustomStreetDropdown() {
     if (!streetSelect) return;
     streetSelect.innerHTML = '';
 
-    const defaultStreets = (streetMapData[town] || []).filter(st => !isDummyStreetName(st));
-    const customFromPumps = pumpRecords.filter(r => (r.settlementName || '').trim().toLowerCase() === town.trim().toLowerCase()).map(r => r.streetName).filter(st => !isDummyStreetName(st));
-    const customFromElec = electricityReadings.filter(r => (r.settlementName || '').trim().toLowerCase() === town.trim().toLowerCase()).map(r => r.meterName).filter(st => !isDummyStreetName(st));
-    const customFromClean = cleaningRecords.filter(r => (r.settlementName || '').trim().toLowerCase() === town.trim().toLowerCase()).map(r => r.streetName).filter(st => !isDummyStreetName(st));
+    ensureStreetMapDataIntegrity();
+    const streets = (streetMapData[town] || []).filter(st => st && !isDummyStreetName(st));
+    const uniqueStreets = streets.filter((v, i, a) => a.findIndex(t => normalizeStreetName(t) === normalizeStreetName(v)) === i);
 
-    const allStreets = [...defaultStreets, ...customFromPumps, ...customFromElec, ...customFromClean]
-        .filter(st => st && !isDummyStreetName(st))
-        .filter((v, i, a) => a.findIndex(t => t.toLowerCase() === v.toLowerCase()) === i);
-
-    if (allStreets.length === 0) {
+    if (uniqueStreets.length === 0) {
         const opt = document.createElement('option');
         opt.value = '';
         opt.textContent = 'Nincs törölhető utca';
@@ -4521,7 +4506,7 @@ function updateDeleteCustomStreetDropdown() {
         return;
     }
 
-    allStreets.forEach(st => {
+    uniqueStreets.forEach(st => {
         const opt = document.createElement('option');
         opt.value = st;
         opt.textContent = st;
