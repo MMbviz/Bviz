@@ -1892,7 +1892,23 @@ function saveCurrentVisualPump(shouldReRender = false) {
         renderVisualCardDOM(p1Type, p1Serial, p1Model, p1Impeller, p1Owner, p2Type, p2Serial, p2Model, p2Impeller, p2Owner, pNote);
     }
 
-    const docId = `${currentVisualTown}_${currentVisualStreet}`.replace(/\s+/g, '_').replace(/\./g, '_').replace(/\//g, '_');
+    const docId = `${currentVisualTown}_${currentVisualStreet.replace(/ /g, "_")}`;
+    const hasData = (
+        currentP1State > 0 || (p1Type && p1Type !== 'Nincs') || p1Serial || p1Model || p1Impeller || p1Owner ||
+        currentP2State > 0 || (p2Type && p2Type !== 'Nincs') || p2Serial || p2Model || p2Impeller || p2Owner ||
+        pNote
+    );
+
+    if (!hasData) {
+        if (typeof firebase !== 'undefined') {
+            firebase.firestore().collection("pump_records").doc(docId).delete().catch(() => {});
+        }
+        const existingIdx = pumpRecords.findIndex(r => r.id === docId);
+        if (existingIdx >= 0) pumpRecords.splice(existingIdx, 1);
+        renderPumpTable();
+        return;
+    }
+
     const dateStr = new Date().toLocaleDateString('hu-HU', { year: 'numeric', month: '2-digit', day: '2-digit' }).replace(/\//g, '. ');
 
     const payload = {
@@ -1961,7 +1977,7 @@ function renderVisualCardDOM(p1Type, p1Serial, p1Model, p1Impeller, p1Owner, p2T
                     <h3 style="font-size: 20px; font-weight: bold; margin: 0; color: #ffffff;">${currentVisualStreet}</h3>
                     <p style="font-size: 13px; color: #e0f7fa; margin-top: 2px;">${currentVisualTown} • Szivattyú nyilvántartás</p>
                 </div>
-                <button onclick="document.getElementById('pumpVisualContainer').style.display='none'" style="background: rgba(255,255,255,0.2); border: none; color: white; padding: 6px 14px; border-radius: 20px; font-weight: bold; cursor: pointer; font-size: 13px;">✕ Bezárás</button>
+                <button onclick="saveCurrentVisualPump(false); document.getElementById('pumpVisualContainer').style.display='none'" style="background: rgba(255,255,255,0.2); border: none; color: white; padding: 6px 14px; border-radius: 20px; font-weight: bold; cursor: pointer; font-size: 13px;">✕ Bezárás</button>
             </div>
 
             <div style="padding: 20px;">
@@ -3143,7 +3159,19 @@ function saveCurrentWarehousePump(shouldReRender = false) {
         renderWarehouseCardDOM(pNote);
     }
 
-    const docId = `${currentWarehouseVisualTown}_${currentWarehouseVisualStreet}`.replace(/\s+/g, '_').replace(/\./g, '_').replace(/\//g, '_');
+    const docId = `${currentWarehouseVisualTown}_${currentWarehouseVisualStreet.replace(/ /g, "_")}`;
+    const hasValidPumps = currentWarehousePumps.some(p => Number(p.state) === 1 || (p.type && p.type !== 'Nincs') || p.serial || p.model || p.impeller || p.owner) || pNote;
+
+    if (!hasValidPumps) {
+        if (typeof firebase !== 'undefined') {
+            firebase.firestore().collection("pump_warehouse").doc(docId).delete().catch(() => {});
+        }
+        const existingIdx = pumpWarehouseRecords.findIndex(r => r.id === docId);
+        if (existingIdx >= 0) pumpWarehouseRecords.splice(existingIdx, 1);
+        renderPumpWarehouseTable();
+        return;
+    }
+
     const dateStr = new Date().toLocaleDateString('hu-HU', { year: 'numeric', month: '2-digit', day: '2-digit' }).replace(/\//g, '. ');
     const nowTs = Date.now();
 
@@ -3506,7 +3534,7 @@ function renderWarehouseCardDOM(pNote) {
     if (!visualContainer) return;
 
     const defaultTowns = ["Apaj", "Kunszentmiklós", "Apostag", "Dunavecse", "Szabadszállás", "Kunadacs", "Szalkszentmárton", "Tass", "Kunpeszér"];
-    const allTownOptions = [...new Set([...defaultTowns, ...Object.keys(streetMapData)])].sort();
+    const allTownOptions = defaultTowns;
 
     let cardsHTML = '';
 
@@ -3560,7 +3588,7 @@ function renderWarehouseCardDOM(pNote) {
                     <h3 style="font-size: 20px; font-weight: bold; margin: 0; color: #ffffff;">${currentWarehouseVisualStreet}</h3>
                     <p style="font-size: 13px; color: #e0f7fa; margin-top: 2px;">${currentWarehouseVisualTown} • Szivattyú Raktár (Tartalék szivattyúk)</p>
                 </div>
-                <button onclick="document.getElementById('pumpWarehouseVisualContainer').style.display='none'" style="background: rgba(255,255,255,0.2); border: none; color: white; padding: 6px 14px; border-radius: 20px; font-weight: bold; cursor: pointer; font-size: 13px;">✕ Bezárás</button>
+                <button onclick="saveCurrentWarehouseVisualPumps(false); document.getElementById('pumpWarehouseVisualContainer').style.display='none'" style="background: rgba(255,255,255,0.2); border: none; color: white; padding: 6px 14px; border-radius: 20px; font-weight: bold; cursor: pointer; font-size: 13px;">✕ Bezárás</button>
             </div>
 
             <div style="padding: 20px;">
@@ -3596,8 +3624,7 @@ function renderPumpWarehouseTable() {
     if (!tbody) return;
     tbody.innerHTML = '';
 
-    const townsToInclude = (plantFilter === 'ALL' ? Object.keys(streetMapData) : [plantFilter])
-        .sort((a, b) => a.localeCompare(b, 'hu'));
+    const townsToInclude = (plantFilter === 'ALL' ? Object.keys(streetMapData) : [plantFilter]);
 
     let allRows = [];
 
@@ -3692,7 +3719,6 @@ function renderPumpWarehouseTable() {
         row.innerHTML = `
             <td><strong>${escapeHTML(item.dateString)}</strong></td>
             <td><span class="settlement-badge">${escapeHTML(item.town)}</span></td>
-            <td><span class="settlement-badge">${escapeHTML(item.town)}</span></td>
             <td><strong>${escapeHTML(item.street)}</strong></td>
             <td>${item.statusBadge}</td>
             <td class="pump-summary-cell">${item.pumpsSummary}</td>
@@ -3710,8 +3736,7 @@ function exportWarehouseToExcel() {
     const statusFilter = document.getElementById('pumpWarehouseStatusFilter') ? document.getElementById('pumpWarehouseStatusFilter').value : 'ALL';
     const searchQuery = document.getElementById('pumpWarehouseSearch') ? document.getElementById('pumpWarehouseSearch').value.trim().toLowerCase() : '';
 
-    const townsToInclude = (plantFilter === 'ALL' ? Object.keys(streetMapData) : [plantFilter])
-        .sort((a, b) => a.localeCompare(b, 'hu'));
+    const townsToInclude = (plantFilter === 'ALL' ? Object.keys(streetMapData) : [plantFilter]);
 
     let exportRows = [];
 
