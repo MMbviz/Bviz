@@ -1977,7 +1977,7 @@ function renderVisualCardDOM(p1Type, p1Serial, p1Model, p1Impeller, p1Owner, p2T
                     <h3 style="font-size: 20px; font-weight: bold; margin: 0; color: #ffffff;">${currentVisualStreet}</h3>
                     <p style="font-size: 13px; color: #e0f7fa; margin-top: 2px;">${currentVisualTown} • Szivattyú nyilvántartás</p>
                 </div>
-                <button onclick="saveCurrentVisualPump(false); document.getElementById('pumpVisualContainer').style.display='none'" style="background: rgba(255,255,255,0.2); border: none; color: white; padding: 6px 14px; border-radius: 20px; font-weight: bold; cursor: pointer; font-size: 13px;">✕ Bezárás</button>
+                <button onclick="try { saveCurrentVisualPump(false); } finally { document.getElementById('pumpVisualContainer').style.display='none'; }" style="background: rgba(255,255,255,0.2); border: none; color: white; padding: 6px 14px; border-radius: 20px; font-weight: bold; cursor: pointer; font-size: 13px;">✕ Bezárás</button>
             </div>
 
             <div style="padding: 20px;">
@@ -3588,7 +3588,7 @@ function renderWarehouseCardDOM(pNote) {
                     <h3 style="font-size: 20px; font-weight: bold; margin: 0; color: #ffffff;">${currentWarehouseVisualStreet}</h3>
                     <p style="font-size: 13px; color: #e0f7fa; margin-top: 2px;">${currentWarehouseVisualTown} • Szivattyú Raktár (Tartalék szivattyúk)</p>
                 </div>
-                <button onclick="saveCurrentWarehouseVisualPumps(false); document.getElementById('pumpWarehouseVisualContainer').style.display='none'" style="background: rgba(255,255,255,0.2); border: none; color: white; padding: 6px 14px; border-radius: 20px; font-weight: bold; cursor: pointer; font-size: 13px;">✕ Bezárás</button>
+                <button onclick="try { saveCurrentWarehousePump(false); } finally { document.getElementById('pumpWarehouseVisualContainer').style.display='none'; }" style="background: rgba(255,255,255,0.2); border: none; color: white; padding: 6px 14px; border-radius: 20px; font-weight: bold; cursor: pointer; font-size: 13px;">✕ Bezárás</button>
             </div>
 
             <div style="padding: 20px;">
