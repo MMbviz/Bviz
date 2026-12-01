@@ -13,6 +13,16 @@ if (typeof firebase !== 'undefined' && !firebase.apps.length) {
     firebase.initializeApp(firebaseConfig);
 }
 
+function escapeHTML(str) {
+    if (str === undefined || str === null) return '';
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+}
+
 let electricityReadings = [];
 let cleaningRecords = [];
 let pumpRecords = [];
@@ -136,16 +146,35 @@ function checkWebSession() {
     const loginScreen = document.getElementById('loginScreen');
     const dashboardContainer = document.getElementById('dashboardContainer');
 
-    if (typeof firebase !== 'undefined' && firebase.auth) {
+    if (typeof firebase !== 'undefined' && firebase.auth && firebase.firestore) {
         firebase.auth().onAuthStateChanged((user) => {
             if (user && user.email) {
-                const userDisplayEl = document.getElementById('userDisplay');
-                if (userDisplayEl) {
-                    userDisplayEl.innerHTML = `Hitelesített Vezetői Hozzáférés: <strong style="color: #80deea; font-size: 15px;">${getLoggedInAdminName()}</strong>`;
-                }
-                if (loginScreen) loginScreen.style.display = 'none';
-                if (dashboardContainer) dashboardContainer.style.display = 'block';
-                initDashboard();
+                const userEmail = user.email.trim().toLowerCase();
+                firebase.firestore().collection("users").doc(userEmail).get()
+                    .then(doc => {
+                        if (doc.exists && doc.data().role === 'admin') {
+                            const userDisplayEl = document.getElementById('userDisplay');
+                            if (userDisplayEl) {
+                                userDisplayEl.innerHTML = `Hitelesített Vezetői Hozzáférés: <strong style="color: #80deea; font-size: 15px;">${getLoggedInAdminName()}</strong>`;
+                            }
+                            if (loginScreen) loginScreen.style.display = 'none';
+                            if (dashboardContainer) dashboardContainer.style.display = 'block';
+                            initDashboard();
+                        } else {
+                            console.warn("Nincs admin jogosultság a fiókhoz:", userEmail);
+                            firebase.auth().signOut();
+                            sessionStorage.clear();
+                            localStorage.removeItem('bviz_logged_in_name');
+                            if (loginScreen) loginScreen.style.display = 'flex';
+                            if (dashboardContainer) dashboardContainer.style.display = 'none';
+                        }
+                    })
+                    .catch(err => {
+                        console.warn("Firestore role check error:", err);
+                        firebase.auth().signOut();
+                        if (loginScreen) loginScreen.style.display = 'flex';
+                        if (dashboardContainer) dashboardContainer.style.display = 'none';
+                    });
             } else {
                 if (loginScreen) loginScreen.style.display = 'flex';
                 if (dashboardContainer) dashboardContainer.style.display = 'none';
@@ -183,7 +212,7 @@ function handleWebLogin(event) {
         return;
     }
 
-    if (typeof firebase === 'undefined' || !firebase.auth) {
+    if (typeof firebase === 'undefined' || !firebase.auth || !firebase.firestore) {
         if (loginError) {
             loginError.innerText = 'Hiba: A Firebase hitelesítés nincs betöltve az oldalon!';
             loginError.style.display = 'block';
@@ -211,9 +240,12 @@ function handleWebLogin(event) {
 
     function tryNextCandidate(index) {
         if (index >= candidates.length) {
-            console.error("❌ Minden e-mail kandidátussal meghiúsult a bejelentkezés.");
+            console.error("❌ Minden e-mail kandidátussal meghiúsult a bejelentkezés vagy nincs admin jogosultság.");
+            auth.signOut();
+            sessionStorage.clear();
+            localStorage.removeItem('bviz_logged_in_name');
             if (loginError) {
-                loginError.innerText = 'Hibás felhasználónév vagy jelszó!';
+                loginError.innerText = 'Nincs vezetői jogosultságod a felület eléréséhez.';
                 loginError.style.display = 'block';
             }
             return;
@@ -224,13 +256,33 @@ function handleWebLogin(event) {
 
         auth.signInWithEmailAndPassword(currentEmail, passInput)
             .then((userCredential) => {
-                console.log("✔ Sikeres Firebase Auth belépés!", userCredential.user?.email);
-                if (rawUser && !rawUser.includes('@')) {
-                    sessionStorage.setItem('bviz_logged_in_name', rawUser);
-                    localStorage.setItem('bviz_logged_in_name', rawUser);
-                }
-                if (loginError) loginError.style.display = 'none';
-                ensureSystemInfoInFirestore();
+                const loggedEmail = (userCredential.user?.email || currentEmail).trim().toLowerCase();
+                firebase.firestore().collection("users").doc(loggedEmail).get()
+                    .then(doc => {
+                        if (doc.exists && doc.data().role === 'admin') {
+                            console.log("✔ Sikeres admin hitelesítés!", loggedEmail);
+                            if (rawUser && !rawUser.includes('@')) {
+                                sessionStorage.setItem('bviz_logged_in_name', rawUser);
+                                localStorage.setItem('bviz_logged_in_name', rawUser);
+                            }
+                            if (loginError) loginError.style.display = 'none';
+                            ensureSystemInfoInFirestore();
+                        } else {
+                            console.warn("❌ A felhasználó nem admin:", loggedEmail);
+                            auth.signOut();
+                            sessionStorage.clear();
+                            localStorage.removeItem('bviz_logged_in_name');
+                            if (loginError) {
+                                loginError.innerText = 'Nincs vezetői jogosultságod a felület eléréséhez.';
+                                loginError.style.display = 'block';
+                            }
+                            tryNextCandidate(index + 1);
+                        }
+                    })
+                    .catch(() => {
+                        auth.signOut();
+                        tryNextCandidate(index + 1);
+                    });
             })
             .catch((error) => {
                 console.warn(`⚠️ Hiba a(z) "${currentEmail}" fiókkal: [${error.code}] ${error.message}`);
@@ -1622,12 +1674,12 @@ function renderCleaningTable() {
             const escapedTown = (loc.settlementName || '').replace(/'/g, "\\'");
             const escapedStreet = (loc.streetName || '').replace(/'/g, "\\'");
             row.innerHTML = `
-                <td><strong>${loc.latestRecord.dateString}</strong></td>
-                <td><span class="settlement-badge">${loc.settlementName}</span></td>
-                <td><strong>${loc.streetName}</strong></td>
+                <td><strong>${escapeHTML(loc.latestRecord.dateString)}</strong></td>
+                <td><span class="settlement-badge">${escapeHTML(loc.settlementName)}</span></td>
+                <td><strong>${escapeHTML(loc.streetName)}</strong></td>
                 <td>${getCleaningStatusBadgeHTML(loc.daysAgo)}</td>
-                <td>${loc.latestRecord.note || '-'}</td>
-                <td style="white-space: nowrap;"><strong class="uploader-name-cell">${loc.latestRecord.userName && String(loc.latestRecord.userName).trim() !== '' ? loc.latestRecord.userName : '-'}</strong></td>
+                <td>${escapeHTML(loc.latestRecord.note || '-')}</td>
+                <td style="white-space: nowrap;"><strong class="uploader-name-cell">${escapeHTML(loc.latestRecord.userName && String(loc.latestRecord.userName).trim() !== '' ? loc.latestRecord.userName : '-')}</strong></td>
                 <td style="text-align: center; white-space: nowrap; padding: 8px 4px;">
                     <button onclick="openLocationCleaningHistoryModal('${loc.key}', '${escapedTown}', '${escapedStreet}')" class="btn-history-pill" style="min-width: 115px; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center;" title="Előzmények megtekintése">
                         📝 ${loc.historyRecords.length} előzmény
@@ -2567,8 +2619,8 @@ function renderPumpTable() {
                 ? '<span style="background: #dc2626; color: #ffffff; font-weight: 800; padding: 5px 12px; border-radius: 20px; font-size: 12px; display: inline-block; box-shadow: 0 2px 4px rgba(0,0,0,0.15);">● Hibás</span>'
                 : '<span style="background: #475569; color: #ffffff; font-weight: 600; padding: 5px 12px; border-radius: 20px; font-size: 12px; display: inline-block;">Nincs szivattyú</span>');
 
-        const p1Details = [item.pump1Type, item.pump1Serial].filter(Boolean).join(' - ');
-        const p2Details = [item.pump2Type, item.pump2Serial].filter(Boolean).join(' - ');
+        const p1DetEsc = escapeHTML([item.pump1Type, item.pump1Serial].filter(Boolean).join(' - '));
+        const p2DetEsc = escapeHTML([item.pump2Type, item.pump2Serial].filter(Boolean).join(' - '));
 
         const row = document.createElement('tr');
         row.style.cursor = 'pointer';
@@ -2577,13 +2629,13 @@ function renderPumpTable() {
             openPumpVisualView(item.settlementName || '', item.streetName || '');
         };
         row.innerHTML = `
-            <td><strong>${item.dateString || '2026. 11. 11.'}</strong></td>
-            <td><span class="settlement-badge">${item.settlementName || 'Apaj'}</span></td>
-            <td><strong>${item.streetName || 'Helyszín'}</strong></td>
-            <td>${p1StatusBadge} ${p1Details ? '<span class="pump-details-text">(' + p1Details + ')</span>' : ''}</td>
-            <td>${p2StatusBadge} ${p2Details ? '<span class="pump-details-text">(' + p2Details + ')</span>' : ''}</td>
-            <td style="color: #334155; font-size: 13px; font-weight: 500;">${item.note || '-'}</td>
-            <td style="white-space: nowrap;"><strong class="uploader-name-cell">${item.userName && String(item.userName).trim() !== '' ? item.userName : '-'}</strong></td>
+            <td><strong>${escapeHTML(item.dateString || '2026. 11. 11.')}</strong></td>
+            <td><span class="settlement-badge">${escapeHTML(item.settlementName || 'Apaj')}</span></td>
+            <td><strong>${escapeHTML(item.streetName || 'Helyszín')}</strong></td>
+            <td>${p1StatusBadge} ${p1DetEsc ? '<span class="pump-details-text">(' + p1DetEsc + ')</span>' : ''}</td>
+            <td>${p2StatusBadge} ${p2DetEsc ? '<span class="pump-details-text">(' + p2DetEsc + ')</span>' : ''}</td>
+            <td style="color: #334155; font-size: 13px; font-weight: 500;">${escapeHTML(item.note || '-')}</td>
+            <td style="white-space: nowrap;"><strong class="uploader-name-cell">${escapeHTML(item.userName && String(item.userName).trim() !== '' ? item.userName : '-')}</strong></td>
         `;
         tbody.appendChild(row);
     });
@@ -3638,13 +3690,14 @@ function renderPumpWarehouseTable() {
             openWarehouseVisualView(item.town, item.street);
         };
         row.innerHTML = `
-            <td><strong>${item.dateString}</strong></td>
-            <td><span class="settlement-badge">${item.town}</span></td>
-            <td><strong>${item.street}</strong></td>
+            <td><strong>${escapeHTML(item.dateString)}</strong></td>
+            <td><span class="settlement-badge">${escapeHTML(item.town)}</span></td>
+            <td><span class="settlement-badge">${escapeHTML(item.town)}</span></td>
+            <td><strong>${escapeHTML(item.street)}</strong></td>
             <td>${item.statusBadge}</td>
             <td class="pump-summary-cell">${item.pumpsSummary}</td>
-            <td style="color: #334155; font-size: 13px; font-weight: 500;">${item.note}</td>
-            <td style="white-space: nowrap;"><strong class="uploader-name-cell">${item.userName && String(item.userName).trim() !== '' ? item.userName : '-'}</strong></td>
+            <td style="color: #334155; font-size: 13px; font-weight: 500;">${escapeHTML(item.note)}</td>
+            <td style="white-space: nowrap;"><strong class="uploader-name-cell">${escapeHTML(item.userName && String(item.userName).trim() !== '' ? item.userName : '-')}</strong></td>
         `;
         tbody.appendChild(row);
     });
@@ -5447,10 +5500,10 @@ function filterHistoryModalByDate() {
             const escapedTown = (town || '').replace(/'/g, "\\'");
             const escapedStreet = (street || '').replace(/'/g, "\\'");
             tr.innerHTML = `
-                <td class="hist-td-date" style="padding: 12px; font-weight: bold;">${item.dateString || '2026. 11. 11.'}</td>
+                <td class="hist-td-date" style="padding: 12px; font-weight: bold;">${escapeHTML(item.dateString || '2026. 11. 11.')}</td>
                 <td class="hist-td-kwh" style="padding: 12px; font-weight: bold;">${item.displayKwh > 0 ? Math.round(item.displayKwh) + ' kWh' : '-'}</td>
-                <td class="hist-td-user" style="padding: 12px; font-weight: 600;"><strong class="uploader-name-cell">${item.userName && String(item.userName).trim() !== '' ? item.userName : '-'}</strong></td>
-                <td class="hist-td-note" style="padding: 12px;">${item.note || '-'}</td>
+                <td class="hist-td-user" style="padding: 12px; font-weight: 600;"><strong class="uploader-name-cell">${escapeHTML(item.userName && String(item.userName).trim() !== '' ? item.userName : '-')}</strong></td>
+                <td class="hist-td-note" style="padding: 12px;">${escapeHTML(item.note || '-')}</td>
                 <td style="padding: 12px; text-align: center;">
                     <button onclick="event.stopPropagation(); deleteSingleHistoryRecord('${item.id}', '${escapedTown}', '${escapedStreet}')" class="btn-delete-hist" title="Törlés">🗑 Törlés</button>
                 </td>
