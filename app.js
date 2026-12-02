@@ -1496,9 +1496,9 @@ function openLocationCleaningHistoryModal(groupKey, town, street) {
                 closeLocationCleaningHistoryModal();
             };
             row.innerHTML = `
-                <td><strong>${rec.dateString}</strong></td>
-                <td><strong class="uploader-name-cell">${rec.userName && String(rec.userName).trim() !== '' ? rec.userName : '-'}</strong></td>
-                <td>${rec.note || '-'}</td>
+                <td><strong>${escapeHTML(rec.dateString)}</strong></td>
+                <td><strong class="uploader-name-cell">${escapeHTML(rec.userName && String(rec.userName).trim() !== '' ? rec.userName : '-')}</strong></td>
+                <td>${escapeHTML(rec.note || '-')}</td>
                 <td style="text-align: center; white-space: nowrap;">
                     <button onclick="event.stopPropagation(); deleteCleaningRecordFromWeb('${rec.id}'); closeLocationCleaningHistoryModal();" class="btn-icon-delete" title="Törlés">🗑</button>
                 </td>
@@ -1754,12 +1754,12 @@ function renderCleaningTable() {
                 }
             };
             row.innerHTML = `
-                <td><strong>${rec.dateString}</strong></td>
-                <td><span class="settlement-badge">${rec.settlementName || 'Apaj'}</span></td>
-                <td><strong>${rec.streetName || 'Helyszín'}</strong></td>
+                <td><strong>${escapeHTML(rec.dateString)}</strong></td>
+                <td><span class="settlement-badge">${escapeHTML(rec.settlementName || 'Apaj')}</span></td>
+                <td><strong>${escapeHTML(rec.streetName || 'Helyszín')}</strong></td>
                 <td>${getCleaningStatusBadgeHTML(item.daysAgo)}</td>
-                <td>${rec.note || '-'}</td>
-                <td style="white-space: nowrap;"><strong class="uploader-name-cell">${rec.userName && String(rec.userName).trim() !== '' ? rec.userName : '-'}</strong></td>
+                <td>${escapeHTML(rec.note || '-')}</td>
+                <td style="white-space: nowrap;"><strong class="uploader-name-cell">${escapeHTML(rec.userName && String(rec.userName).trim() !== '' ? rec.userName : '-')}</strong></td>
                 <td style="text-align: center; white-space: nowrap;">
                     <button onclick="openCleaningEditModal('${rec.id}')" class="btn-icon-edit" title="Szerkesztés">✏️</button>
                     <button onclick="deleteCleaningRecordFromWeb('${rec.id}')" class="btn-icon-delete" title="Törlés">🗑</button>
@@ -4166,16 +4166,16 @@ function renderTable() {
                 const escapedTown = String(item.settlementName ?? '').replace(/'/g, "\\'");
                 const escapedStreet = String(item.meterName ?? '').replace(/'/g, "\\'");
                 row.innerHTML = `
-                    <td><strong>${String(item.dateString ?? '-')}</strong></td>
-                    <td><span class="settlement-badge">${String(item.settlementName ?? '')}</span></td>
-                    <td><strong>${String(item.meterName ?? '')}</strong></td>
-                    <td><strong class="kwh-value-cell">${String(item.prevKwhText ?? '-')}</strong></td>
-                    <td><strong class="kwh-value-cell">${String(item.currKwhText ?? '-')}</strong></td>
+                    <td><strong>${escapeHTML(item.dateString ?? '-')}</strong></td>
+                    <td><span class="settlement-badge">${escapeHTML(item.settlementName ?? '')}</span></td>
+                    <td><strong>${escapeHTML(item.meterName ?? '')}</strong></td>
+                    <td><strong class="kwh-value-cell">${escapeHTML(item.prevKwhText ?? '-')}</strong></td>
+                    <td><strong class="kwh-value-cell">${escapeHTML(item.currKwhText ?? '-')}</strong></td>
                     <td>${item.diffBadge || '-'}</td>
-                    <td style="color: #334155; font-size: 13.5px; font-weight: 500;">${String(item.note ?? '-')}</td>
-                    <td style="white-space: nowrap;"><strong class="uploader-name-cell">${item.userName && String(item.userName).trim() !== '' ? item.userName : '-'}</strong></td>
+                    <td style="color: #334155; font-size: 13.5px; font-weight: 500;">${escapeHTML(item.note ?? '-')}</td>
+                    <td style="white-space: nowrap;"><strong class="uploader-name-cell">${escapeHTML(item.userName && String(item.userName).trim() !== '' ? item.userName : '-')}</strong></td>
                     <td style="text-align: center; white-space: nowrap; padding: 8px 4px;">
-                        <button onclick="event.stopPropagation(); openHistoryModal('${escapedTown}', '${escapedStreet}')" class="btn-history-pill" style="min-width: 115px; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center;" title="Előzmények megtekintése">
+                        <button onclick="event.stopPropagation(); openHistoryModal('${escapeHTML(escapedTown)}', '${escapeHTML(escapedStreet)}')" class="btn-history-pill" style="min-width: 115px; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center;" title="Előzmények megtekintése">
                             📄 ${item.historyCount} előzmény
                         </button>
                     </td>
@@ -4185,9 +4185,9 @@ function renderTable() {
                 console.error("Hiba sor kirajzolásakor:", rowDomErr, item);
                 const fallbackRow = document.createElement('tr');
                 fallbackRow.innerHTML = `
-                    <td><strong>${String(item.dateString ?? '-')}</strong></td>
-                    <td><span class="settlement-badge">${String(item.settlementName ?? '')}</span></td>
-                    <td><strong>${String(item.meterName ?? '')}</strong></td>
+                    <td><strong>${escapeHTML(item.dateString ?? '-')}</strong></td>
+                    <td><span class="settlement-badge">${escapeHTML(item.settlementName ?? '')}</span></td>
+                    <td><strong>${escapeHTML(item.meterName ?? '')}</strong></td>
                     <td>-</td>
                     <td>-</td>
                     <td>-</td>
