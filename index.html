@@ -10,7 +10,7 @@
     ">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="author" content="Bviz Üzemeltetés">
-    <title>Bviz - Vezetői irányítópult</title>
+    <title>Belső Munkanapló</title>
     <!-- Early Instant Theme Initialization (No Theme Flashing) -->
     <script>
         (function() {
@@ -482,10 +482,7 @@
         body.dark-theme #statOverdueLocations {
             color: #f87171 !important;
         }
-        body.dark-theme .cleaning-view-toggle {
-            background: #040810 !important;
-            border-color: #1a2333 !important;
-        }
+
         body.dark-theme #cleaningStatusFilter,
         body.dark-theme #pumpStatusFilter {
             background: #040810 !important;
@@ -533,7 +530,7 @@
     <div id="loginScreen" style="display: flex; justify-content: center; align-items: center; min-height: 85vh;">
         <div class="login-card-container">
             <img id="loginLogoImg" src="bviz-light.webp?v=20261122_6" onerror="this.src='bviz-light.png?v=20261122_6'" alt="Bviz Logo" style="height: 130px; border-radius: 22px; margin-bottom: 14px; filter: drop-shadow(0 6px 12px rgba(0,0,0,0.15));">
-            <p class="login-portal-title">Bviz Üzemeltetési Portál</p>
+            <p class="login-portal-title">Belső Munkanapló</p>
 
             <!-- Tab Switcher: Bejelentkezés vs App letöltése -->
             <div class="login-card-tabs">
@@ -591,7 +588,7 @@
             <!-- Center Logo Area (Exact Desktop Logo Image in Center) -->
             <div class="logo-area" style="display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 1; text-align: center;">
                 <img id="headerLogoImg" src="bviz-light.webp?v=20261122_6" onerror="this.src='bviz-light.png?v=20261122_6'" alt="Bviz Logo" class="header-logo-img" style="height: 130px; border-radius: 22px; filter: drop-shadow(0 4px 10px rgba(0,0,0,0.25)); margin-bottom: 4px;">
-                <span class="subtitle" style="color: #e8f5e9; font-weight: 600; font-size: 15px; text-shadow: 0 1px 3px rgba(0,0,0,0.6);">Vezetői irányítópult</span>
+                <span class="subtitle" style="color: #e8f5e9; font-weight: 600; font-size: 15px; text-shadow: 0 1px 3px rgba(0,0,0,0.6);">Belső Munkanapló</span>
             </div>
 
             <!-- Right User Status & Logout -->
@@ -775,15 +772,25 @@
                         <h2 style="color: #0f172a; font-weight: bold; font-size: 18px; margin: 0; display: flex; align-items: center; gap: 6px;">
                             <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" style="vertical-align: middle;"><path d="M20 8h-3V4H3c-1.1 0-2 .9-2 2v11h2c0 1.66 1.34 3 3 3s3-1.34 3-3h6c0 1.66 1.34 3 3 3s3-1.34 3-3h2v-5l-3-4zM6 18.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm13.5-9l1.96 2.5H17V9.5h2.5zm-1.5 9c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/></svg> Takarítási Nyilvántartás
                         </h2>
-                        <!-- View Switcher Toggle Buttons -->
-                        <div class="cleaning-view-toggle">
-                            <button id="cleaningViewOverview" onclick="currentCleaningPage=1; setCleaningViewMode('overview')" class="cleaning-toggle-btn active">
-                                Állapot áttekintő
-                            </button>
-                            <button id="cleaningViewHistory" onclick="currentCleaningPage=1; setCleaningViewMode('history')" class="cleaning-toggle-btn">
-                                Teljes előzménynapló
-                            </button>
+
+                        <!-- Compact Monthly Summary Pill Badge -->
+                        <div id="havi-osszesito-cleaning" class="havi-osszesito-badge">
+                            <div style="display: flex; align-items: center; justify-content: space-between; padding: 0 16px; gap: 14px; flex: 1; height: 100%;">
+                                <div style="display: flex; align-items: center; gap: 6px;">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" class="havi-icon" style="vertical-align: middle;"><path d="M20 8h-3V4H3c-1.1 0-2 .9-2 2v11h2c0 1.66 1.34 3 3 3s3-1.34 3-3h6c0 1.66 1.34 3 3 3s3-1.34 3-3h2v-5l-3-4zM6 18.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm13.5-9l1.96 2.5H17V9.5h2.5zm-1.5 9c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/></svg>
+                                    <span class="havi-main-text" style="font-size: 14px; font-weight: 600;">Takarított: <span id="leolvasott-count-cleaning" class="count-highlight">0</span> / <span id="osszes-count-cleaning" class="count-total">0</span></span>
+                                </div>
+                                <div id="hatralevo-container-cleaning" class="havi-secondary-text" style="font-size: 13px; font-weight: 600;">
+                                    Még <span id="hatralevo-count-cleaning" class="count-remaining">0</span> db
+                                </div>
+                            </div>
+                            <!-- Bottom 3px Progress Bar -->
+                            <div class="havi-progress-track" style="width: 100%; height: 3px; overflow: hidden; border-bottom-left-radius: 10px; border-bottom-right-radius: 10px;">
+                                <div id="haviProgressBar-cleaning" class="progress-bar-inner" style="width: 0%; height: 100%; transition: width 0.3s ease;"></div>
+                            </div>
                         </div>
+
+
                     </div>
 
                     <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
@@ -885,7 +892,26 @@
             <div class="table-card">
                 <!-- Filter Bar -->
                 <div style="display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; background: #ffffff; border-bottom: 1px solid #e2e8f0; flex-wrap: wrap; gap: 12px;">
-                    <h2 style="color: #0f172a; font-weight: bold; font-size: 18px; margin: 0;">🛠️ Szivattyú Nyilvántartás & Állapotok</h2>
+                    <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap;">
+                        <h2 style="color: #0f172a; font-weight: bold; font-size: 18px; margin: 0;">🛠️ Szivattyú Nyilvántartás & Állapotok</h2>
+
+                        <!-- Compact Monthly Summary Pill Badge -->
+                        <div id="havi-osszesito-pump" class="havi-osszesito-badge">
+                            <div style="display: flex; align-items: center; justify-content: space-between; padding: 0 16px; gap: 14px; flex: 1; height: 100%;">
+                                <div style="display: flex; align-items: center; gap: 6px;">
+                                    <span class="havi-main-text" style="font-size: 14px; font-weight: 600;">⚙️ Rögzített: <span id="leolvasott-count-pump" class="count-highlight">0</span> / <span id="osszes-count-pump" class="count-total">0</span></span>
+                                </div>
+                                <div id="hatralevo-container-pump" class="havi-secondary-text" style="font-size: 13px; font-weight: 600;">
+                                    Még <span id="hatralevo-count-pump" class="count-remaining">0</span> db
+                                </div>
+                            </div>
+                            <!-- Bottom 3px Progress Bar -->
+                            <div class="havi-progress-track" style="width: 100%; height: 3px; overflow: hidden; border-bottom-left-radius: 10px; border-bottom-right-radius: 10px;">
+                                <div id="haviProgressBar-pump" class="progress-bar-inner" style="width: 0%; height: 100%; transition: width 0.3s ease;"></div>
+                            </div>
+                        </div>
+                    </div>
+
                     <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
                         <input type="text" id="pumpSearch" placeholder="🔍 Keresés..." onkeyup="currentPumpPage=1; renderPumpTable()" class="filter-input" style="width: 160px; min-width: 130px; height: 38px;">
                         <label class="filter-label" style="display: flex; align-items: center; gap: 6px; white-space: nowrap;">Település:
@@ -990,7 +1016,26 @@
             <div class="table-card">
                 <!-- Filter Bar -->
                 <div style="display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; background: #ffffff; border-bottom: 1px solid #e2e8f0; flex-wrap: wrap; gap: 12px;">
-                    <h2 style="color: #0f172a; font-weight: bold; font-size: 18px; margin: 0;">📦 Szivattyú Raktár (Tartalék Szivattyúk)</h2>
+                    <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap;">
+                        <h2 style="color: #0f172a; font-weight: bold; font-size: 18px; margin: 0;">📦 Szivattyú Raktár (Tartalék Szivattyúk)</h2>
+
+                        <!-- Compact Monthly Summary Pill Badge -->
+                        <div id="havi-osszesito-warehouse" class="havi-osszesito-badge">
+                            <div style="display: flex; align-items: center; justify-content: space-between; padding: 0 16px; gap: 14px; flex: 1; height: 100%;">
+                                <div style="display: flex; align-items: center; gap: 6px;">
+                                    <span class="havi-main-text" style="font-size: 14px; font-weight: 600;">📦 Rögzített tartalékok: <span id="leolvasott-count-warehouse" class="count-highlight">0</span> / <span id="osszes-count-warehouse" class="count-total">0</span></span>
+                                </div>
+                                <div id="hatralevo-container-warehouse" class="havi-secondary-text" style="font-size: 13px; font-weight: 600;">
+                                    Még <span id="hatralevo-count-warehouse" class="count-remaining">0</span> db
+                                </div>
+                            </div>
+                            <!-- Bottom 3px Progress Bar -->
+                            <div class="havi-progress-track" style="width: 100%; height: 3px; overflow: hidden; border-bottom-left-radius: 10px; border-bottom-right-radius: 10px;">
+                                <div id="haviProgressBar-warehouse" class="progress-bar-inner" style="width: 0%; height: 100%; transition: width 0.3s ease;"></div>
+                            </div>
+                        </div>
+                    </div>
+
                     <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
                         <input type="text" id="pumpWarehouseSearch" placeholder="🔍 Keresés..." onkeyup="currentPumpWarehousePage=1; renderPumpWarehouseTable()" class="filter-input" style="width: 160px; min-width: 130px; height: 38px;">
                         <label class="filter-label" style="display: flex; align-items: center; gap: 6px; white-space: nowrap;">Település:
@@ -1090,7 +1135,7 @@
         <!-- Clean Gray Footer -->
         <footer style="text-align: center; margin: 32px 0 24px 0; color: #64748b; font-size: 13px;">
             <p style="margin-bottom: 4px; font-weight: bold; letter-spacing: 1px;">◆ VÍZ- ÉS CSATORNASZOLGÁLTATÓ ZRT.</p>
-            <p style="margin: 0;">Bviz Üzemeltetési Portál © 2026</p>
+            <p style="margin: 0;">Belső Munkanapló © 2026</p>
         </footer>
     </div>
 
@@ -1172,12 +1217,12 @@
                 <!-- Left Column -->
                 <div style="text-align: left;">
                     <label style="display: block; font-size: 12px; font-weight: bold; margin-bottom: 4px; color: #555;">Település</label>
-                    <input type="text" id="editSettlement" style="width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid #ccc; font-size: 14px; box-sizing: border-box;">
+                    <input type="text" id="editSettlement" readonly disabled style="width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid #e2e8f0; background: #f1f5f9; color: #64748b; font-size: 14px; box-sizing: border-box; cursor: not-allowed;">
                 </div>
                 <!-- Right Column -->
                 <div style="text-align: left;">
                     <label style="display: block; font-size: 12px; font-weight: bold; margin-bottom: 4px; color: #555;">Utca / Helyszín</label>
-                    <input type="text" id="editMeterName" style="width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid #ccc; font-size: 14px; box-sizing: border-box;">
+                    <input type="text" id="editMeterName" readonly disabled style="width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid #e2e8f0; background: #f1f5f9; color: #64748b; font-size: 14px; box-sizing: border-box; cursor: not-allowed;">
                 </div>
 
                 <!-- Left Column -->
@@ -1471,11 +1516,11 @@
             <input type="hidden" id="editCleaningId">
             <div style="margin-bottom: 12px; text-align: left;">
                 <label style="display: block; font-size: 12px; font-weight: bold; margin-bottom: 4px; color: #555;">Település</label>
-                <input type="text" id="editCleaningSettlement" style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid #ccc; font-size: 14px; box-sizing: border-box;">
+                <input type="text" id="editCleaningSettlement" readonly disabled style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid #e2e8f0; background: #f1f5f9; color: #64748b; font-size: 14px; box-sizing: border-box; cursor: not-allowed;">
             </div>
             <div style="margin-bottom: 12px; text-align: left;">
                 <label style="display: block; font-size: 12px; font-weight: bold; margin-bottom: 4px; color: #555;">Utca / Helyszín</label>
-                <input type="text" id="editCleaningStreet" style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid #ccc; font-size: 14px; box-sizing: border-box;">
+                <input type="text" id="editCleaningStreet" readonly disabled style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid #e2e8f0; background: #f1f5f9; color: #64748b; font-size: 14px; box-sizing: border-box; cursor: not-allowed;">
             </div>
             <div style="margin-bottom: 12px; text-align: left;">
                 <label style="display: block; font-size: 12px; font-weight: bold; margin-bottom: 4px; color: #555;">Takarítás Dátuma</label>
@@ -1673,13 +1718,13 @@
             <div class="about-icon-circle">
                 <span class="about-icon-symbol">ℹ️</span>
             </div>
-            <h3 style="font-size: 20px; font-weight: bold; margin: 0 0 6px 0;" class="about-modal-title">Bviz Üzemeltetési Rendszer</h3>
+            <h3 style="font-size: 20px; font-weight: bold; margin: 0 0 6px 0;" class="about-modal-title">Belső Munkanapló</h3>
             <p style="font-size: 13px; color: #64748b; margin: 0 0 20px 0;" class="about-modal-subtitle">Névjegy & Rendszerinformáció</p>
 
             <div style="background: #f8fafc; border-radius: 12px; padding: 16px; border: 1px solid #e2e8f0; text-align: left; margin-bottom: 20px;" class="about-info-card">
                 <div style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #e2e8f0;" class="about-info-row">
                     <span style="font-size: 13px; font-weight: 600; color: #64748b;" class="about-info-label">Alkalmazás neve:</span>
-                    <span id="aboutAppNameDisplay" style="font-size: 13px; font-weight: bold; color: #0f172a;" class="about-info-val">Bviz Üzemeltetési Rendszer</span>
+                    <span id="aboutAppNameDisplay" style="font-size: 13px; font-weight: bold; color: #0f172a;" class="about-info-val">Belső Munkanapló</span>
                 </div>
                 <div style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #e2e8f0;" class="about-info-row">
                     <span style="font-size: 13px; font-weight: 600; color: #64748b;" class="about-info-label">Fejlesztő / Készítette:</span>

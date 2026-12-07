@@ -384,7 +384,7 @@ async function ensureSystemInfoInFirestore() {
 
         if (!doc.exists) {
             await docRef.set({
-                appName: "Bviz Üzemeltetési Rendszer",
+                appName: "Belső Munkanapló",
                 versionName: "1.0",
                 developer: "Mizsei Márk (2026)",
                 contactPhone: "+36306915571",
@@ -1405,24 +1405,7 @@ function buildPaginationControls(containerId, summaryElId, currentPage, totalIte
     return { startIndex: (validPage - 1) * size, endIndex, validPage };
 }
 
-function setCleaningViewMode(mode) {
-    currentCleaningPage = 1;
-    cleaningViewMode = mode;
-    const btnOverview = document.getElementById('cleaningViewOverview');
-    const btnHistory = document.getElementById('cleaningViewHistory');
-    if (btnOverview && btnHistory) {
-        if (mode === 'overview') {
-            btnOverview.classList.add('active');
-            btnHistory.classList.remove('active');
-        } else {
-            btnHistory.classList.add('active');
-            btnOverview.classList.remove('active');
-        }
-        btnOverview.removeAttribute('style');
-        btnHistory.removeAttribute('style');
-    }
-    renderCleaningTable();
-}
+
 
 function calculateCleaningDaysAgo(timestamp, dateString) {
     const nowMs = Date.now();
@@ -1592,7 +1575,6 @@ function renderCleaningTable() {
     // Update table header row based on view mode
     const headerRow = document.getElementById('cleaningTableHeaderRow');
     if (headerRow) {
-        if (cleaningViewMode === 'overview') {
             headerRow.innerHTML = `
                 <th style="width: 14%;">Utolsó Takarítás</th>
                 <th style="width: 13%;">Település</th>
@@ -1602,22 +1584,10 @@ function renderCleaningTable() {
                 <th style="width: 12%;">Rögzítő Neve</th>
                 <th style="width: 125px; min-width: 125px; text-align: center;">Műveletek</th>
             `;
-        } else {
-            headerRow.innerHTML = `
-                <th style="width: 14%;">Takarítás Dátuma</th>
-                <th style="width: 13%;">Település</th>
-                <th style="width: 18%;">Utca / Helyszín</th>
-                <th style="width: 15%;">Állapot</th>
-                <th style="width: 21%;">Megjegyzés</th>
-                <th style="width: 12%;">Rögzítő Neve</th>
-                <th style="width: 125px; min-width: 125px; text-align: center;">Műveletek</th>
-            `;
-        }
     }
 
-    if (cleaningViewMode === 'overview') {
-        // --- OVERVIEW MODE ---
-        let filtered = allGroupedLocations;
+    // --- OVERVIEW MODE ---
+    let filtered = allGroupedLocations;
 
         if (plantFilter !== 'ALL') {
             filtered = filtered.filter(loc => normalizeStreetName(loc.settlementName) === normalizeStreetName(plantFilter));
@@ -1688,88 +1658,7 @@ function renderCleaningTable() {
             `;
             tbody.appendChild(row);
         });
-
-    } else {
-        // --- HISTORY LOG MODE ---
-        let filtered = cleaningRecords.map(r => {
-            const daysAgo = calculateCleaningDaysAgo(r.timestamp, r.dateString);
-            let status = 'OK';
-            if (daysAgo > 60) status = 'OVERDUE';
-            else if (daysAgo >= 31) status = 'WARNING';
-            return { record: r, daysAgo: daysAgo, status: status };
-        });
-
-        if (plantFilter !== 'ALL') {
-            filtered = filtered.filter(item => normalizeStreetName(item.record.settlementName) === normalizeStreetName(plantFilter));
-        }
-
-        if (statusFilter !== 'ALL') {
-            filtered = filtered.filter(item => item.status === statusFilter);
-        }
-
-        if (searchQuery) {
-            filtered = filtered.filter(item =>
-                (item.record.settlementName || '').toLowerCase().includes(searchQuery) ||
-                (item.record.streetName || '').toLowerCase().includes(searchQuery) ||
-                (item.record.userName || '').toLowerCase().includes(searchQuery) ||
-                (item.record.dateString || '').toLowerCase().includes(searchQuery) ||
-                (item.record.note || '').toLowerCase().includes(searchQuery)
-            );
-        }
-
-        filtered.sort((a, b) => (b.record.timestamp || 0) - (a.record.timestamp || 0));
-
-        const totalCount = filtered.length;
-        const { startIndex, endIndex, validPage } = buildPaginationControls(
-            'cleaningPaginationControls',
-            'cleaningSummaryCount',
-            currentCleaningPage,
-            totalCount,
-            pageSizeVal,
-            (newPage) => {
-                currentCleaningPage = newPage;
-                renderCleaningTable();
-            },
-            'bejegyzés'
-        );
-        currentCleaningPage = validPage;
-
-        const displayList = filtered.slice(startIndex, endIndex);
-
-        if (displayList.length === 0) {
-            const row = document.createElement('tr');
-            row.innerHTML = `<td colspan="7" style="text-align: center; color: #64748b; padding: 24px; font-size: 14px;">Még nincs rögzített takarítási bejegyzés.</td>`;
-            tbody.appendChild(row);
-            return;
-        }
-
-        displayList.forEach(item => {
-            const rec = item.record;
-            const row = document.createElement('tr');
-            row.style.cursor = 'pointer';
-            row.title = 'Dupla kattintással szerkesztheted az adatokat | Nyomvatartással húzhatod fel-le a sorrend megváltoztatásához!';
-            row.onclick = (e) => {
-                if (e.target.tagName !== 'BUTTON' && !e.target.closest('button')) {
-                    openCleaningEditModal(rec.id);
-                }
-            };
-            row.innerHTML = `
-                <td><strong>${escapeHTML(rec.dateString)}</strong></td>
-                <td><span class="settlement-badge">${escapeHTML(rec.settlementName || 'Apaj')}</span></td>
-                <td><strong>${escapeHTML(rec.streetName || 'Helyszín')}</strong></td>
-                <td>${getCleaningStatusBadgeHTML(item.daysAgo)}</td>
-                <td>${escapeHTML(rec.note || '-')}</td>
-                <td style="white-space: nowrap;"><strong class="uploader-name-cell">${escapeHTML(rec.userName && String(rec.userName).trim() !== '' ? rec.userName : '-')}</strong></td>
-                <td style="text-align: center; white-space: nowrap;">
-                    <button onclick="openCleaningEditModal('${rec.id}')" class="btn-icon-edit" title="Szerkesztés">✏️</button>
-                    <button onclick="deleteCleaningRecordFromWeb('${rec.id}')" class="btn-icon-delete" title="Törlés">🗑</button>
-                </td>
-            `;
-            tbody.appendChild(row);
-        });
-    }
-
-    applySavedColumnConfigToTable(cleaningViewMode === 'overview' ? 'bviz_cols_takaritas_allapot' : 'bviz_cols_takaritas_naplo');
+    applySavedColumnConfigToTable('bviz_cols_takaritas_allapot');
 }
 
 function renderPumpStreetList() {
@@ -3889,26 +3778,31 @@ function isDummyStreetName(str) {
 
 function updateMonthlyProgressSummaryWeb() {
     try {
-        const leolvasottEl = document.getElementById('leolvasott-count');
-        const osszesEl = document.getElementById('osszes-count');
-        const hatralevoContainer = document.getElementById('hatralevo-container');
-        const progressBar = document.getElementById('haviProgressBar');
-
-        if (!leolvasottEl || !osszesEl || !hatralevoContainer) return;
-
+        ensureStreetMapDataIntegrity();
+        const towns = Object.keys(streetMapData);
         let totalMeters = 0;
         let recordedMeters = 0;
 
-        ensureStreetMapDataIntegrity();
-        const towns = Object.keys(streetMapData);
+        let totalCleaning = 0;
+        let recordedCleaning = 0;
+        const nowMs = Date.now();
+        const ninetyDaysMs = 90 * 24 * 60 * 60 * 1000;
+
+        let totalPump = 0;
+        let recordedPump = 0;
+
+        let totalWarehouse = 0;
+        let recordedWarehouse = 0;
+
         towns.forEach(town => {
             const streets = streetMapData[town] || [];
             const normTown = normalizeStreetName(town);
 
             streets.forEach(street => {
                 const normStreet = normalizeStreetName(street);
-                totalMeters++;
 
+                // 1. Villanyórák statisztika
+                totalMeters++;
                 const sameMeterReadings = (electricityReadings || []).filter(r =>
                     r &&
                     normalizeStreetName(r.settlementName) === normTown &&
@@ -3917,28 +3811,135 @@ function updateMonthlyProgressSummaryWeb() {
 
                 const latestReading = sameMeterReadings.length > 0 ? sameMeterReadings[0] : null;
                 const parsedDay = parseKwhValue(latestReading ? latestReading.dayKwh : null);
-
                 if (parsedDay !== null && parsedDay > 0) {
                     recordedMeters++;
+                }
+
+                // 2. Takarítás statisztika (90 nap)
+                totalCleaning++;
+                const sameCleaningRecords = (cleaningRecords || []).filter(r =>
+                    r &&
+                    normalizeStreetName(r.settlementName) === normTown &&
+                    normalizeStreetName(r.streetName) === normStreet
+                ).sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
+
+                const latestCleaning = sameCleaningRecords.length > 0 ? sameCleaningRecords[0] : null;
+                if (latestCleaning && latestCleaning.timestamp) {
+                    const daysAgo = (nowMs - Number(latestCleaning.timestamp)) / (1000 * 60 * 60 * 24);
+                    if (daysAgo <= 90) {
+                        recordedCleaning++;
+                    }
+                }
+
+                // 3. Szivattyú statisztika
+                totalPump++;
+                const pumpRecord = (pumpRecords || []).find(r =>
+                    r &&
+                    normalizeStreetName(r.settlementName) === normTown &&
+                    normalizeStreetName(r.streetName) === normStreet
+                );
+
+                if (pumpRecord && (
+                    Number(pumpRecord.pump1State) > 0 || Number(pumpRecord.pump2State) > 0 ||
+                    (pumpRecord.pump1Type || '').trim() !== '' || (pumpRecord.pump2Type || '').trim() !== '' ||
+                    (pumpRecord.pump1Serial || '').trim() !== '' || (pumpRecord.pump2Serial || '').trim() !== '' ||
+                    (pumpRecord.pump1Model || '').trim() !== '' || (pumpRecord.pump2Model || '').trim() !== '' ||
+                    (pumpRecord.pump1Impeller || '').trim() !== '' || (pumpRecord.pump2Impeller || '').trim() !== '' ||
+                    (pumpRecord.pump1Owner || '').trim() !== '' || (pumpRecord.pump2Owner || '').trim() !== '' ||
+                    (pumpRecord.note || '').trim() !== ''
+                )) {
+                    recordedPump++;
+                }
+
+                // 4. Raktár statisztika
+                totalWarehouse++;
+                const warehouseRecord = (pumpWarehouseRecords || []).find(r =>
+                    r &&
+                    normalizeStreetName(r.settlementName) === normTown &&
+                    normalizeStreetName(r.streetName) === normStreet
+                );
+
+                if (warehouseRecord && (warehouseRecord.pumps || []).some(p =>
+                    Number(p.state) === 1 || (p.type || '').trim() !== '' || (p.serial || '').trim() !== '' ||
+                    (p.model || '').trim() !== '' || (p.impeller || '').trim() !== '' || (p.owner || '').trim() !== ''
+                ) || (warehouseRecord && (warehouseRecord.note || '').trim() !== '')) {
+                    recordedWarehouse++;
                 }
             });
         });
 
-        const remainingMeters = Math.max(0, totalMeters - recordedMeters);
-        const progressPercent = totalMeters > 0 ? Math.min(100, Math.round((recordedMeters / totalMeters) * 100)) : 0;
-
-        leolvasottEl.textContent = recordedMeters;
-        osszesEl.textContent = totalMeters;
-
-        if (remainingMeters === 0 && totalMeters > 0) {
-            hatralevoContainer.innerHTML = '<span style="background: #15803d; color: #ffffff; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: bold;">Kész!</span>';
-        } else {
-            hatralevoContainer.innerHTML = `Még <span id="hatralevo-count" class="count-remaining" style="font-weight: 800;">${remainingMeters}</span> db`;
+        // 1. Villany frissítése
+        const leolvasottEl = document.getElementById('leolvasott-count');
+        const osszesEl = document.getElementById('osszes-count');
+        const hatralevoContainer = document.getElementById('hatralevo-container');
+        const progressBar = document.getElementById('haviProgressBar');
+        if (leolvasottEl && osszesEl && hatralevoContainer) {
+            const remainingMeters = Math.max(0, totalMeters - recordedMeters);
+            const progressPercent = totalMeters > 0 ? Math.min(100, Math.round((recordedMeters / totalMeters) * 100)) : 0;
+            leolvasottEl.textContent = recordedMeters;
+            osszesEl.textContent = totalMeters;
+            if (remainingMeters === 0 && totalMeters > 0) {
+                hatralevoContainer.innerHTML = '<span style="background: #15803d; color: #ffffff; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: bold;">Kész!</span>';
+            } else {
+                hatralevoContainer.innerHTML = `Még <span id="hatralevo-count" class="count-remaining" style="font-weight: 800;">${remainingMeters}</span> db`;
+            }
+            if (progressBar) progressBar.style.width = `${progressPercent}%`;
         }
 
-        if (progressBar) {
-            progressBar.style.width = `${progressPercent}%`;
+        // 2. Takarítás frissítése
+        const leolvasottElCleaning = document.getElementById('leolvasott-count-cleaning');
+        const osszesElCleaning = document.getElementById('osszes-count-cleaning');
+        const hatralevoContainerCleaning = document.getElementById('hatralevo-container-cleaning');
+        const progressBarCleaning = document.getElementById('haviProgressBar-cleaning');
+        if (leolvasottElCleaning && osszesElCleaning && hatralevoContainerCleaning) {
+            const remainingCleaning = Math.max(0, totalCleaning - recordedCleaning);
+            const progressPercentCleaning = totalCleaning > 0 ? Math.min(100, Math.round((recordedCleaning / totalCleaning) * 100)) : 0;
+            leolvasottElCleaning.textContent = recordedCleaning;
+            osszesElCleaning.textContent = totalCleaning;
+            if (remainingCleaning === 0 && totalCleaning > 0) {
+                hatralevoContainerCleaning.innerHTML = '<span style="background: #15803d; color: #ffffff; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: bold;">Kész!</span>';
+            } else {
+                hatralevoContainerCleaning.innerHTML = `Még <span id="hatralevo-count-cleaning" class="count-remaining" style="font-weight: 800;">${remainingCleaning}</span> db`;
+            }
+            if (progressBarCleaning) progressBarCleaning.style.width = `${progressPercentCleaning}%`;
         }
+
+        // 3. Szivattyú frissítése
+        const leolvasottElPump = document.getElementById('leolvasott-count-pump');
+        const osszesElPump = document.getElementById('osszes-count-pump');
+        const hatralevoContainerPump = document.getElementById('hatralevo-container-pump');
+        const progressBarPump = document.getElementById('haviProgressBar-pump');
+        if (leolvasottElPump && osszesElPump && hatralevoContainerPump) {
+            const remainingPump = Math.max(0, totalPump - recordedPump);
+            const progressPercentPump = totalPump > 0 ? Math.min(100, Math.round((recordedPump / totalPump) * 100)) : 0;
+            leolvasottElPump.textContent = recordedPump;
+            osszesElPump.textContent = totalPump;
+            if (remainingPump === 0 && totalPump > 0) {
+                hatralevoContainerPump.innerHTML = '<span style="background: #15803d; color: #ffffff; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: bold;">Kész!</span>';
+            } else {
+                hatralevoContainerPump.innerHTML = `Még <span id="hatralevo-count-pump" class="count-remaining" style="font-weight: 800;">${remainingPump}</span> db`;
+            }
+            if (progressBarPump) progressBarPump.style.width = `${progressPercentPump}%`;
+        }
+
+        // 4. Raktár frissítése
+        const leolvasottElWarehouse = document.getElementById('leolvasott-count-warehouse');
+        const osszesElWarehouse = document.getElementById('osszes-count-warehouse');
+        const hatralevoContainerWarehouse = document.getElementById('hatralevo-container-warehouse');
+        const progressBarWarehouse = document.getElementById('haviProgressBar-warehouse');
+        if (leolvasottElWarehouse && osszesElWarehouse && hatralevoContainerWarehouse) {
+            const remainingWarehouse = Math.max(0, totalWarehouse - recordedWarehouse);
+            const progressPercentWarehouse = totalWarehouse > 0 ? Math.min(100, Math.round((recordedWarehouse / totalWarehouse) * 100)) : 0;
+            leolvasottElWarehouse.textContent = recordedWarehouse;
+            osszesElWarehouse.textContent = totalWarehouse;
+            if (remainingWarehouse === 0 && totalWarehouse > 0) {
+                hatralevoContainerWarehouse.innerHTML = '<span style="background: #15803d; color: #ffffff; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: bold;">Kész!</span>';
+            } else {
+                hatralevoContainerWarehouse.innerHTML = `Még <span id="hatralevo-count-warehouse" class="count-remaining" style="font-weight: 800;">${remainingWarehouse}</span> db`;
+            }
+            if (progressBarWarehouse) progressBarWarehouse.style.width = `${progressPercentWarehouse}%`;
+        }
+
     } catch (err) {
         console.warn("Hiba updateMonthlyProgressSummaryWeb számításakor:", err);
     }
@@ -4657,7 +4658,7 @@ function updateDeleteCustomStreetDropdown() {
     });
 }
 
-function promptPasswordConfirmation({ title, message, onConfirm }) {
+function promptPasswordConfirmation({ title, message, confirmText, confirmColor, iconColor, onConfirm }) {
     let modal = document.getElementById('passwordConfirmModal');
     if (!modal) {
         modal = document.createElement('div');
@@ -4667,14 +4668,17 @@ function promptPasswordConfirmation({ title, message, onConfirm }) {
     }
 
     const modalTitle = title || "🔒 Biztonsági megerősítés szükséges";
-    const modalMessage = message || "Biztosan végrehajtod ezt a törlési műveletet?";
+    const modalMessage = message || "Biztosan végrehajtod ezt a műveletet?";
+    const btnText = confirmText || "Végleges törlés";
+    const baseColor = iconColor || "#ef4444";
+    const btnBg = confirmColor || "#dc2626";
 
     modal.innerHTML = `
-        <div class="visual-modal-card" style="background: #0f172a; padding: 24px; border-radius: 18px; box-shadow: 0 15px 35px rgba(0,0,0,0.5); width: 100%; max-width: 440px; text-align: center; border: 1px solid #ef4444; box-sizing: border-box; color: #ffffff;">
-            <div style="background: rgba(239, 68, 68, 0.15); width: 56px; height: 56px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 14px auto; border: 1px solid rgba(239, 68, 68, 0.4);">
-                <span style="font-size: 28px; color: #ef4444;">🔒</span>
+        <div class="visual-modal-card" style="background: #0f172a; padding: 24px; border-radius: 18px; box-shadow: 0 15px 35px rgba(0,0,0,0.5); width: 100%; max-width: 440px; text-align: center; border: 1px solid ${baseColor}; box-sizing: border-box; color: #ffffff;">
+            <div style="background: ${baseColor}26; width: 56px; height: 56px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 14px auto; border: 1px solid ${baseColor}66;">
+                <span style="font-size: 28px; color: ${baseColor};">🔒</span>
             </div>
-            <h3 style="font-size: 18px; font-weight: bold; margin: 0 0 8px 0; color: #ef4444;">${modalTitle}</h3>
+            <h3 style="font-size: 18px; font-weight: bold; margin: 0 0 8px 0; color: ${baseColor};">${modalTitle}</h3>
             <p style="font-size: 13.5px; color: #cbd5e1; margin: 0 0 18px 0; line-height: 1.5; font-weight: 500;">
                 ${modalMessage}
             </p>
@@ -4687,8 +4691,8 @@ function promptPasswordConfirmation({ title, message, onConfirm }) {
             <div id="confirmDeleteError" style="color: #fca5a5; font-size: 13px; font-weight: bold; margin-bottom: 16px; display: none; background: rgba(239, 68, 68, 0.2); padding: 8px 12px; border-radius: 8px; border: 1px solid #ef4444;"></div>
 
             <div style="display: flex; gap: 12px;">
-                <button id="btnConfirmDeleteSubmit" style="flex: 1; background: #dc2626; color: white; border: none; padding: 12px; border-radius: 10px; font-size: 14px; font-weight: bold; cursor: pointer; box-shadow: 0 4px 12px rgba(220,38,38,0.3);">
-                    Végleges törlés
+                <button id="btnConfirmDeleteSubmit" style="flex: 1; background: ${btnBg}; color: white; border: none; padding: 12px; border-radius: 10px; font-size: 14px; font-weight: bold; cursor: pointer; box-shadow: 0 4px 12px ${btnBg}4D;">
+                    ${btnText}
                 </button>
                 <button id="btnConfirmDeleteCancel" style="flex: 1; background: #334155; color: white; border: none; padding: 12px; border-radius: 10px; font-size: 14px; font-weight: bold; cursor: pointer;">
                     Mégse
@@ -4964,6 +4968,19 @@ function saveCustomStreetFromWeb() {
         return;
     }
 
+    promptPasswordConfirmation({
+        title: "➕ Új Átemelő Létrehozása",
+        message: `Biztosan létrehozod a következő átemelőt?<br><strong style="color: #0ea5e9;">${escapeHTML(settlement)} • ${escapeHTML(streetName)}</strong>`,
+        confirmText: "Létrehozás",
+        confirmColor: "#16a34a",
+        iconColor: "#1f6e2a",
+        onConfirm: () => {
+            executeAddCustomStreetFromWeb(settlement, streetName);
+        }
+    });
+}
+
+function executeAddCustomStreetFromWeb(settlement, streetName) {
     const normTown = normalizeStreetName(settlement);
     const normStreet = normalizeStreetName(streetName);
     const blacklistKey = `${normTown}_${normStreet}`;
@@ -5936,10 +5953,19 @@ function generateRandomReadingsForAllStreets() {
 }
 
 function simulate5thRollover() {
-    if (!confirm("Biztosan végrehajtod a havi zárást? Az aktuális óraállások átkerülnek az Előző Óraállás oszlopba és az előzményekbe, majd megkezdődik az új leolvasási ciklus.")) {
-        return;
-    }
+    promptPasswordConfirmation({
+        title: "🔄 Havi Zárás Megerősítése",
+        message: "Biztosan végrehajtod a havi zárást? Az aktuális óraállások átkerülnek az Előző Óraállás oszlopba és az előzményekbe, majd megkezdődik az új leolvasási ciklus.",
+        confirmText: "Zárás indítása",
+        confirmColor: "#d97706",
+        iconColor: "#f59e0b",
+        onConfirm: () => {
+            executeRollover();
+        }
+    });
+}
 
+function executeRollover() {
     const dateStr = new Date().toLocaleDateString('hu-HU', { year: 'numeric', month: '2-digit', day: '2-digit' }).replace(/\//g, '. ');
     let rolledCount = 0;
 
