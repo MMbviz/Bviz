@@ -608,6 +608,12 @@ function switchWebTab(tabName) {
     }
 }
 
+function getTodayDateString() {
+    let dStr = new Date().toLocaleDateString('hu-HU', { year: 'numeric', month: '2-digit', day: '2-digit' }).replace(/\//g, '. ');
+    if (dStr && !dStr.endsWith('.')) dStr += '.';
+    return dStr;
+}
+
 function openEditModal(docId) {
     let item = electricityReadings.find(r => r.id === docId);
     let town = 'Apaj';
@@ -651,7 +657,7 @@ function openEditModal(docId) {
     document.getElementById('editPrevDayKwh').value = prevKwhValue;
     document.getElementById('editDayKwh').value = currKwhValue;
     document.getElementById('editDateString').value = (primaryReading ? primaryReading.dateString : '') || new Date().toLocaleDateString('hu-HU', { year: 'numeric', month: '2-digit', day: '2-digit' }).replace(/\//g, '. ');
-    document.getElementById('editUserName').value = (primaryReading ? primaryReading.userName : '') || getLoggedInAdminName();
+    document.getElementById('editUserName').value = (primaryReading ? (primaryReading.userName || primaryReading.recorderName || primaryReading.recordedBy || primaryReading.user || primaryReading.rogzito || resolveDisplayName(primaryReading.userName, primaryReading.userEmail)) : '') || getLoggedInAdminName();
     const noteElem = document.getElementById('editReadingNote');
     if (noteElem) noteElem.value = (primaryReading ? primaryReading.note : '') || '';
 
@@ -679,6 +685,27 @@ function openEditModal(docId) {
 
     const modal = document.getElementById('editModal');
     if (modal) modal.style.display = 'flex';
+
+    // Auto update date if input fields modified and user hasn't manually edited date input
+    let isEditDateManuallyModified = false;
+    const dateInput = document.getElementById('editDateString');
+    if (dateInput) {
+        dateInput.oninput = () => { isEditDateManuallyModified = true; };
+        dateInput.onchange = () => { isEditDateManuallyModified = true; };
+    }
+
+    const updateDateIfAuto = () => {
+        if (!isEditDateManuallyModified && dateInput) {
+            dateInput.value = getTodayDateString();
+        }
+    };
+
+    const dayKwhInput = document.getElementById('editDayKwh');
+    const prevDayKwhInput = document.getElementById('editPrevDayKwh');
+    const noteInput = document.getElementById('editReadingNote');
+    if (dayKwhInput) dayKwhInput.oninput = updateDateIfAuto;
+    if (prevDayKwhInput) prevDayKwhInput.oninput = updateDateIfAuto;
+    if (noteInput) noteInput.oninput = updateDateIfAuto;
 }
 
 function deleteStreetCoordinateFromWeb(town, street) {
@@ -1001,16 +1028,22 @@ async function saveEditFromWeb() {
         );
     }
 
+    const nameToSave = (userName && userName.trim() !== '' && userName !== 'Rendszer') ? userName.trim() : getLoggedInAdminName();
     const payload = {
         settlementName: settlementName,
         meterName: meterName,
         dayKwh: dayKwh,
         dateString: dateString,
-        userName: userName,
         note: noteText,
         userEmail: getLoggedInAdminEmail(),
         timestamp: Date.now()
     };
+    if (nameToSave) {
+        payload.userName = nameToSave;
+        payload.recorderName = nameToSave;
+        payload.recordedBy = nameToSave;
+        payload.rogzito = nameToSave;
+    }
 
     if (prevDayKwh !== null && prevDayKwh > 0) {
         payload.prevDayKwh = prevDayKwh;
@@ -1260,7 +1293,7 @@ function exportToExcel() {
                 `"${item.currKwhNum !== null ? item.currKwhNum : '—'}"`,
                 `"${diffDisplay}"`,
                 `"${String(item.dateStr ?? '—').replace(/"/g, '""')}"`,
-                `"${String(item.uploaderName ?? '—').replace(/"/g, '""')}"`,
+                `"${String(item.uploaderName || item.userName || item.recorderName || item.recordedBy || item.user || item.rogzito || '—').replace(/"/g, '""')}"`,
                 `"${String(item.noteText ?? '—').replace(/"/g, '""')}"`
             ].join(";");
             csvContent += line + "\n";
@@ -1480,7 +1513,7 @@ function openLocationCleaningHistoryModal(groupKey, town, street) {
             };
             row.innerHTML = `
                 <td><strong>${escapeHTML(rec.dateString)}</strong></td>
-                <td><strong class="uploader-name-cell">${escapeHTML(rec.userName && String(rec.userName).trim() !== '' ? rec.userName : '-')}</strong></td>
+                <td><strong class="uploader-name-cell">${escapeHTML(rec.userName && String(rec.userName).trim() !== '' ? rec.userName : (rec.recorderName || rec.recordedBy || rec.user || rec.rogzito || '-'))}</strong></td>
                 <td>${escapeHTML(rec.note || '-')}</td>
                 <td style="text-align: center; white-space: nowrap;">
                     <button onclick="event.stopPropagation(); deleteCleaningRecordFromWeb('${rec.id}'); closeLocationCleaningHistoryModal();" class="btn-icon-delete" title="Törlés">🗑</button>
@@ -1649,7 +1682,7 @@ function renderCleaningTable() {
                 <td><strong>${escapeHTML(loc.streetName)}</strong></td>
                 <td>${getCleaningStatusBadgeHTML(loc.daysAgo)}</td>
                 <td>${escapeHTML(loc.latestRecord.note || '-')}</td>
-                <td style="white-space: nowrap;"><strong class="uploader-name-cell">${escapeHTML(loc.latestRecord.userName && String(loc.latestRecord.userName).trim() !== '' ? loc.latestRecord.userName : '-')}</strong></td>
+                <td style="white-space: nowrap;"><strong class="uploader-name-cell">${escapeHTML(loc.latestRecord.userName && String(loc.latestRecord.userName).trim() !== '' ? loc.latestRecord.userName : (loc.latestRecord.recorderName || loc.latestRecord.recordedBy || loc.latestRecord.user || loc.latestRecord.rogzito || '-'))}</strong></td>
                 <td style="text-align: center; white-space: nowrap; padding: 8px 4px;">
                     <button onclick="openLocationCleaningHistoryModal('${loc.key}', '${escapedTown}', '${escapedStreet}')" class="btn-history-pill" style="min-width: 115px; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center;" title="Előzmények megtekintése">
                         📝 ${loc.historyRecords.length} előzmény
@@ -1798,7 +1831,7 @@ function saveCurrentVisualPump(shouldReRender = false) {
         return;
     }
 
-    const dateStr = new Date().toLocaleDateString('hu-HU', { year: 'numeric', month: '2-digit', day: '2-digit' }).replace(/\//g, '. ');
+    const dateStr = getTodayDateString();
 
     const payload = {
         settlementName: currentVisualTown,
@@ -1822,9 +1855,23 @@ function saveCurrentVisualPump(shouldReRender = false) {
         note: pNote,
         dateString: dateStr,
         userEmail: getLoggedInAdminEmail(),
-        userName: getLoggedInAdminName(),
         timestamp: Date.now()
     };
+    const nameToSave = getLoggedInAdminName();
+    if (nameToSave) {
+        payload.userName = nameToSave;
+        payload.recorderName = nameToSave;
+        payload.recordedBy = nameToSave;
+        payload.rogzito = nameToSave;
+    }
+
+    const existingIdx = pumpRecords.findIndex(r => r.id === docId || (normalizeStreetName(r.settlementName) === normalizeStreetName(currentVisualTown) && normalizeStreetName(r.streetName) === normalizeStreetName(currentVisualStreet)));
+    if (existingIdx >= 0) {
+        pumpRecords[existingIdx] = { ...pumpRecords[existingIdx], ...payload, dateString: dateStr, id: docId };
+    } else {
+        pumpRecords.unshift({ id: docId, dateString: dateStr, ...payload });
+    }
+    renderPumpTable();
 
     if (webSaveTimeout) clearTimeout(webSaveTimeout);
     webSaveTimeout = setTimeout(() => {
@@ -1996,6 +2043,20 @@ function openCleaningEditModal(docId) {
 
     const modal = document.getElementById('cleaningEditModal');
     if (modal) modal.style.display = 'flex';
+
+    let isCleanDateManuallyModified = false;
+    if (dateEl) {
+        dateEl.oninput = () => { isCleanDateManuallyModified = true; };
+        dateEl.onchange = () => { isCleanDateManuallyModified = true; };
+    }
+
+    if (noteEl) {
+        noteEl.oninput = () => {
+            if (!isCleanDateManuallyModified && dateEl) {
+                dateEl.value = getTodayDateString();
+            }
+        };
+    }
 }
 
 function closeCleaningEditModal() {
@@ -2120,7 +2181,7 @@ function exportCleaningToExcel() {
             `"${statusText}"`,
             `"${item.settlementName || 'Apaj'}"`,
             `"${item.streetName || 'Helyszín'}"`,
-            `"${item.userName || 'Rendszer'}"`,
+            `"${item.userName || item.recorderName || item.recordedBy || item.user || item.rogzito || 'Rendszer'}"`,
             `"${(item.note || '-').replace(/"/g, '""')}"`
         ].join(";");
 
@@ -2335,7 +2396,7 @@ function exportPumpToExcel() {
 
             const dateStr = existing && existing.dateString ? existing.dateString : '2026. 11. 11.';
             const noteText = existing && existing.note ? existing.note : '-';
-            const uploaderName = existing && existing.userName && existing.userName !== 'Rendszer' ? existing.userName : '';
+            const uploaderName = existing && (existing.userName || existing.recorderName || existing.recordedBy || existing.user || existing.rogzito) && (existing.userName || existing.recorderName || existing.recordedBy || existing.user || existing.rogzito) !== 'Rendszer' ? (existing.userName || existing.recorderName || existing.recordedBy || existing.user || existing.rogzito) : '-';
 
             const p1Type = existing && existing.pump1Type ? existing.pump1Type : '';
             const p1Serial = existing && existing.pump1Serial ? existing.pump1Serial : '';
@@ -2540,7 +2601,7 @@ function renderPumpTable() {
             <td>${p1StatusBadge} ${p1DetEsc ? '<span class="pump-details-text">(' + p1DetEsc + ')</span>' : ''}</td>
             <td>${p2StatusBadge} ${p2DetEsc ? '<span class="pump-details-text">(' + p2DetEsc + ')</span>' : ''}</td>
             <td style="color: #334155; font-size: 13px; font-weight: 500;">${escapeHTML(item.note || '-')}</td>
-            <td style="white-space: nowrap;"><strong class="uploader-name-cell">${escapeHTML(item.userName && String(item.userName).trim() !== '' ? item.userName : '-')}</strong></td>
+            <td style="white-space: nowrap;"><strong class="uploader-name-cell">${escapeHTML(item.userName && String(item.userName).trim() !== '' ? item.userName : (item.recorderName || item.recordedBy || item.user || item.rogzito || '-'))}</strong></td>
         `;
         tbody.appendChild(row);
     });
@@ -2707,8 +2768,8 @@ function initDashboard() {
                 const list = [];
                 snapshot.forEach((doc) => {
                     const data = doc.data() || {};
-                    const rawEmail = String(data.userEmail ?? "").trim().toLowerCase();
-                    const rawName = String(data.userName ?? "").trim();
+                    const rawEmail = String(data.userEmail || data.user_email || data.email || "").trim().toLowerCase();
+                    const rawName = String(data.userName || data.recorderName || data.recordedBy || data.userNameStr || data.user || data.rogzito || data.modifiedBy || "").trim();
                     const settlement = String(data.settlementName || data.plantName || data.telepules || "Apaj").trim();
                     const rawMeter = String(data.meterName || data.streetName || data.utca || "Helyszín").trim();
                     const meter = applyRename(settlement, rawMeter);
@@ -2799,8 +2860,8 @@ function initDashboard() {
                 const list = [];
                 snapshot.forEach((doc) => {
                     const data = doc.data() || {};
-                    const rawEmail = (data.userEmail || "").trim().toLowerCase();
-                    const rawName = (data.userName || "").trim();
+                    const rawEmail = String(data.userEmail || data.user_email || data.email || "").trim().toLowerCase();
+                    const rawName = String(data.userName || data.recorderName || data.recordedBy || data.userNameStr || data.user || data.rogzito || data.modifiedBy || "").trim();
                     const settlement = String(data.settlementName || "Apaj").trim();
                     const rawStreet = String(data.streetName || data.utca || "Helyszín").trim();
                     const street = applyRename(settlement, rawStreet);
@@ -2826,8 +2887,8 @@ function initDashboard() {
                 const list = [];
                 snapshot.forEach((doc) => {
                     const data = doc.data() || {};
-                    const rawEmail = (data.userEmail || "").trim().toLowerCase();
-                    const rawName = (data.userName || "").trim();
+                    const rawEmail = String(data.userEmail || data.user_email || data.email || "").trim().toLowerCase();
+                    const rawName = String(data.userName || data.recorderName || data.recordedBy || data.userNameStr || data.user || data.rogzito || data.modifiedBy || "").trim();
                     const settlement = String(data.settlementName || "Apaj").trim();
                     const rawStreet = String(data.streetName || data.utca || "Helyszín").trim();
                     const street = applyRename(settlement, rawStreet);
@@ -2865,8 +2926,8 @@ function initDashboard() {
                 const list = [];
                 snapshot.forEach((doc) => {
                     const data = doc.data() || {};
-                    const rawEmail = (data.userEmail || "").trim().toLowerCase();
-                    const rawName = (data.userName || "").trim();
+                    const rawEmail = String(data.userEmail || data.user_email || data.email || "").trim().toLowerCase();
+                    const rawName = String(data.userName || data.recorderName || data.recordedBy || data.userNameStr || data.user || data.rogzito || data.modifiedBy || "").trim();
                     const settlement = String(data.settlementName || data.telepules || "Apaj").trim();
                     const rawStreet = String(data.streetName || data.utca || "Helyszín").trim();
                     const street = applyRename(settlement, rawStreet);
@@ -3612,7 +3673,7 @@ function renderPumpWarehouseTable() {
             <td>${item.statusBadge}</td>
             <td class="pump-summary-cell">${item.pumpsSummary}</td>
             <td style="color: #334155; font-size: 13px; font-weight: 500;">${escapeHTML(item.note)}</td>
-            <td style="white-space: nowrap;"><strong class="uploader-name-cell">${escapeHTML(item.userName && String(item.userName).trim() !== '' ? item.userName : '-')}</strong></td>
+            <td style="white-space: nowrap;"><strong class="uploader-name-cell">${escapeHTML(item.userName && String(item.userName).trim() !== '' ? item.userName : (item.recorderName || item.recordedBy || item.user || item.rogzito || '-'))}</strong></td>
         `;
         tbody.appendChild(row);
     });
@@ -3992,8 +4053,9 @@ function renderTable() {
                         noteText = String(primaryReading.note || '-').trim();
                         docId = primaryReading.id || fixedDocId;
 
-                        if (primaryReading.userName && String(primaryReading.userName).trim() !== '' && String(primaryReading.userName).trim() !== 'Rendszer') {
-                            uploaderName = String(primaryReading.userName).trim();
+                        const uNameFound = primaryReading.userName || primaryReading.recorderName || primaryReading.recordedBy || primaryReading.user || primaryReading.rogzito || resolveDisplayName(primaryReading.userName, primaryReading.userEmail);
+                        if (uNameFound && String(uNameFound).trim() !== '' && String(uNameFound).trim() !== 'Rendszer') {
+                            uploaderName = String(uNameFound).trim();
                         }
 
                         // Parse previous reading safely
@@ -4174,7 +4236,7 @@ function renderTable() {
                     <td><strong class="kwh-value-cell">${escapeHTML(item.currKwhText ?? '-')}</strong></td>
                     <td>${item.diffBadge || '-'}</td>
                     <td style="color: #334155; font-size: 13.5px; font-weight: 500;">${escapeHTML(item.note ?? '-')}</td>
-                    <td style="white-space: nowrap;"><strong class="uploader-name-cell">${escapeHTML(item.userName && String(item.userName).trim() !== '' ? item.userName : '-')}</strong></td>
+                    <td style="white-space: nowrap;"><strong class="uploader-name-cell">${escapeHTML(item.userName && String(item.userName).trim() !== '' ? item.userName : (item.recorderName || item.recordedBy || item.user || item.rogzito || '-'))}</strong></td>
                     <td style="text-align: center; white-space: nowrap; padding: 8px 4px;">
                         <button onclick="event.stopPropagation(); openHistoryModal('${escapeHTML(escapedTown)}', '${escapeHTML(escapedStreet)}')" class="btn-history-pill" style="min-width: 115px; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center;" title="Előzmények megtekintése">
                             📄 ${item.historyCount} előzmény
@@ -5845,61 +5907,8 @@ function resetAllMeterReadingsToZero() {
 }
 
 function resetAllUploaderNamesFromWeb() {
-    const versionKey = 'bviz_reset_uploader_names_v8_9';
-    if (localStorage.getItem(versionKey) === 'done') return;
-
-    if (typeof firebase !== 'undefined' && firebase.firestore) {
-        try {
-            const db = firebase.firestore();
-            const collections = ["electricity_readings", "cleaning_records", "pump_records", "pump_warehouse"];
-            let totalUpdated = 0;
-
-            const promises = collections.map(colName => {
-                return db.collection(colName).get().then(snapshot => {
-                    let batch = db.batch();
-                    let count = 0;
-                    snapshot.forEach(doc => {
-                        batch.update(doc.ref, {
-                            userName: "",
-                            userEmail: "",
-                            user: firebase.firestore.FieldValue.delete(),
-                            recordedBy: firebase.firestore.FieldValue.delete(),
-                            recorderName: firebase.firestore.FieldValue.delete(),
-                            rogzito: firebase.firestore.FieldValue.delete(),
-                            modifiedBy: firebase.firestore.FieldValue.delete()
-                        });
-                        count++;
-                        totalUpdated++;
-                        if (count >= 400) {
-                            batch.commit();
-                            batch = db.batch();
-                            count = 0;
-                        }
-                    });
-                    if (count > 0) {
-                        return batch.commit();
-                    }
-                }).catch(e => console.warn("Reset uploader names collection error:", colName, e));
-            });
-
-            Promise.all(promises).then(() => {
-                localStorage.setItem(versionKey, 'done');
-                console.log(`✅ Sikeresen törölve a rögzítő nevek összesen ${totalUpdated} Firestore dokumentumból!`);
-
-                if (typeof electricityReadings !== 'undefined') electricityReadings.forEach(r => { r.userName = ""; r.userEmail = ""; });
-                if (typeof cleaningRecords !== 'undefined') cleaningRecords.forEach(r => { r.userName = ""; r.userEmail = ""; });
-                if (typeof pumpRecords !== 'undefined') pumpRecords.forEach(r => { r.userName = ""; r.userEmail = ""; });
-                if (typeof pumpWarehouseRecords !== 'undefined') pumpWarehouseRecords.forEach(r => { r.userName = ""; r.userEmail = ""; });
-
-                if (typeof renderTable === 'function') renderTable();
-                if (typeof renderCleaningTable === 'function') renderCleaningTable();
-                if (typeof renderPumpTable === 'function') renderPumpTable();
-                if (typeof renderPumpWarehouseTable === 'function') renderPumpWarehouseTable();
-            });
-        } catch (e) {
-            console.error("Batch reset error:", e);
-        }
-    }
+    // Disabled permanently to prevent clearing recorder names
+    return;
 }
 
 function generateRandomReadingsForAllStreets() {
@@ -6059,6 +6068,22 @@ function openEditHistoryRecordModal(recordId, dateStr, kwh, userName, note, town
 
     const modal = document.getElementById('editHistoryRecordModal');
     if (modal) modal.style.display = 'flex';
+
+    let isHistDateManuallyModified = false;
+    const histDateEl = document.getElementById('editHistoryDateString');
+    if (histDateEl) {
+        histDateEl.oninput = () => { isHistDateManuallyModified = true; };
+        histDateEl.onchange = () => { isHistDateManuallyModified = true; };
+    }
+    const histKwhEl = document.getElementById('editHistoryKwh');
+    const histNoteEl = document.getElementById('editHistoryNote');
+    const updateHistDateIfAuto = () => {
+        if (!isHistDateManuallyModified && histDateEl) {
+            histDateEl.value = getTodayDateString();
+        }
+    };
+    if (histKwhEl) histKwhEl.oninput = updateHistDateIfAuto;
+    if (histNoteEl) histNoteEl.oninput = updateHistDateIfAuto;
 }
 
 function closeEditHistoryRecordModal() {

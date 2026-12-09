@@ -1738,35 +1738,7 @@ body.dark-theme .btn-align-start:hover {
     white-space: nowrap;
 }
 
-/* Cleaning Module View Switcher Toggle (Állapot áttekintő / Teljes előzménynapló) */
-.cleaning-view-toggle {
-    display: inline-flex;
-    background: #f1f5f9;
-    padding: 3px;
-    border-radius: 8px;
-    border: 1px solid #cbd5e1;
-    align-items: center;
-    gap: 2px;
-}
 
-.cleaning-toggle-btn {
-    border: none;
-    padding: 6px 14px;
-    border-radius: 6px;
-    font-size: 13px;
-    font-weight: bold;
-    cursor: pointer;
-    background: transparent;
-    color: #475569;
-    transition: all 0.2s ease;
-    white-space: nowrap;
-}
-
-.cleaning-toggle-btn.active {
-    background: #1f6e2a;
-    color: #ffffff;
-    box-shadow: 0 2px 6px rgba(31, 110, 42, 0.3);
-}
 
 /* Unified History Pill Button (Villanyórák & Takarítás & egyéb táblázatok) */
 .btn-history-pill {
@@ -1883,20 +1855,7 @@ body.dark-theme .btn-green-dark:hover {
     background: #15803d !important;
 }
 
-body.dark-theme .cleaning-view-toggle {
-    background: #040810 !important;
-    border-color: #1a2333 !important;
-}
 
-body.dark-theme .cleaning-toggle-btn {
-    color: #94a3b8 !important;
-}
-
-body.dark-theme .cleaning-toggle-btn.active {
-    background: linear-gradient(135deg, #0077b6, #0284c7) !important;
-    color: #ffffff !important;
-    box-shadow: 0 2px 8px rgba(2, 132, 199, 0.4) !important;
-}
 
 body.dark-theme .btn-history-pill {
     background: rgba(2, 132, 199, 0.15) !important;
