@@ -142,6 +142,17 @@ function getLoggedInAdminEmail() {
     return 'admin@bviz.admin';
 }
 
+function isAdminUser() {
+    if (typeof firebase !== 'undefined' && firebase.auth && firebase.auth().currentUser) {
+        const email = (firebase.auth().currentUser.email || '').trim().toLowerCase();
+        if (email) {
+            return email.endsWith('@bviz.admin') || email.includes('admin') || email.includes('mizsei') || email === 'mizsei92@freemail.hu';
+        }
+    }
+    const adminEmail = getLoggedInAdminEmail().trim().toLowerCase();
+    return adminEmail.endsWith('@bviz.admin') || adminEmail.includes('admin') || adminEmail.includes('mizsei') || adminEmail === 'mizsei92@freemail.hu';
+}
+
 function checkWebSession() {
     const loginScreen = document.getElementById('loginScreen');
     const dashboardContainer = document.getElementById('dashboardContainer');
@@ -560,7 +571,7 @@ function switchWebTab(tabName) {
             primaryBtn.style.display = 'inline-flex';
         }
         renderCleaningTable();
-    } else if (tabName === 'pump') {
+    } else if (tabName === 'pump' || tabName === 'pump_warehouse') {
         if (tabElec) tabElec.classList.remove('active');
         if (tabClean) tabClean.classList.remove('active');
         if (tabPump) tabPump.classList.add('active');
@@ -574,22 +585,11 @@ function switchWebTab(tabName) {
         if (primaryBtn) {
             primaryBtn.style.display = 'none';
         }
-        renderPumpTable();
-    } else if (tabName === 'pump_warehouse') {
-        if (tabElec) tabElec.classList.remove('active');
-        if (tabClean) tabClean.classList.remove('active');
-        if (tabPump) tabPump.classList.remove('active');
-        if (tabWarehouse) tabWarehouse.classList.add('active');
-        if (secElec) secElec.style.display = 'none';
-        if (secClean) secClean.style.display = 'none';
-        if (secPump) secPump.style.display = 'none';
-        if (secWarehouse) secWarehouse.style.display = 'block';
-        if (rolloverBtn) rolloverBtn.style.display = 'none';
-        if (haviOsszesito) haviOsszesito.style.display = 'none';
-        if (primaryBtn) {
-            primaryBtn.style.display = 'none';
+        if (tabName === 'pump_warehouse') {
+            switchPumpSubTab('warehouse');
+        } else {
+            switchPumpSubTab(currentPumpSubTab || 'operational');
         }
-        renderPumpWarehouseTable();
     } else {
         if (tabElec) tabElec.classList.add('active');
         if (tabClean) tabClean.classList.remove('active');
@@ -670,7 +670,7 @@ function openEditModal(docId) {
     if (savedCoordEl) {
         if (savedCoord && savedCoord.latitude && savedCoord.longitude) {
             savedCoordEl.innerHTML = `<span style="font-weight: bold;">📍 Lat: ${savedCoord.latitude.toFixed(6)}, Lng: ${savedCoord.longitude.toFixed(6)}</span>`;
-            if (deleteBtnContainer) deleteBtnContainer.style.display = 'block';
+            if (deleteBtnContainer) deleteBtnContainer.style.display = isAdminUser() ? 'block' : 'none';
         } else {
             savedCoordEl.innerHTML = `<span>Még nincs GPS koordináta elmentve ehhez az átemelőhöz.</span>`;
             if (deleteBtnContainer) deleteBtnContainer.style.display = 'none';
@@ -680,8 +680,16 @@ function openEditModal(docId) {
     // Reset manual input fields
     const latInput = document.getElementById('editLatInput');
     const lngInput = document.getElementById('editLngInput');
-    if (latInput) latInput.value = '';
-    if (lngInput) lngInput.value = '';
+    if (latInput) {
+        latInput.value = '';
+        latInput.disabled = !isAdminUser();
+        latInput.readOnly = !isAdminUser();
+    }
+    if (lngInput) {
+        lngInput.value = '';
+        lngInput.disabled = !isAdminUser();
+        lngInput.readOnly = !isAdminUser();
+    }
 
     const modal = document.getElementById('editModal');
     if (modal) modal.style.display = 'flex';
@@ -709,6 +717,10 @@ function openEditModal(docId) {
 }
 
 function deleteStreetCoordinateFromWeb(town, street) {
+    if (!isAdminUser()) {
+        alert("🔒 Csak adminisztrátorok törölhetnek GPS-koordinátát!");
+        return;
+    }
     if (!town || !street) {
         town = document.getElementById('editSettlement') ? document.getElementById('editSettlement').value.trim() : '';
         street = document.getElementById('editMeterName') ? document.getElementById('editMeterName').value.trim() : '';
@@ -1123,6 +1135,10 @@ async function saveEditFromWeb() {
     const lngInputVal = document.getElementById('editLngInput') ? document.getElementById('editLngInput').value.trim() : '';
 
     if (latInputVal !== '' || lngInputVal !== '') {
+        if (!isAdminUser()) {
+            alert("🔒 Csak adminisztrátorok rögzíthetnek/módosíthatnak GPS-koordinátát!");
+            return;
+        }
         const [pLat, pLng] = processManualGpsInput(latInputVal, lngInputVal);
         if (pLat === null || pLng === null || pLat < -90 || pLat > 90 || pLng < -180 || pLng > 180) {
             alert("Érvénytelen GPS koordináta! Szélesség (Lat): -90..90, Hosszúság (Lng): -180..180");
@@ -1903,8 +1919,8 @@ function renderVisualCardDOM(p1Type, p1Serial, p1Model, p1Impeller, p1Owner, p2T
     const defaultTowns = ["Apaj", "Kunszentmiklós", "Apostag", "Dunavecse", "Szabadszállás", "Kunadacs", "Szalkszentmárton", "Tass", "Kunpeszér"];
     const allTownOptions = [...new Set([...defaultTowns, ...Object.keys(streetMapData)])].sort();
 
-    const p1OwnerOptionsHTML = ['<option value="">-- Válassz települést --</option>', ...allTownOptions.map(t => `<option value="${t}" ${t === p1Owner ? 'selected' : ''}>${t}</option>`)].join('');
-    const p2OwnerOptionsHTML = ['<option value="">-- Válassz települést --</option>', ...allTownOptions.map(t => `<option value="${t}" ${t === p2Owner ? 'selected' : ''}>${t}</option>`)].join('');
+    const p1OwnerOptionsHTML = ['<option value=""></option>', ...allTownOptions.map(t => `<option value="${t}" ${t === p1Owner ? 'selected' : ''}>${t}</option>`)].join('');
+    const p2OwnerOptionsHTML = ['<option value=""></option>', ...allTownOptions.map(t => `<option value="${t}" ${t === p2Owner ? 'selected' : ''}>${t}</option>`)].join('');
 
     visualContainer.innerHTML = `
         <div class="visual-modal-card" style="border-radius: 16px; box-shadow: 0 8px 24px rgba(0,0,0,0.12); max-width: 600px; margin: 0 auto; overflow: hidden; border: 1px solid #cbd5e1;">
@@ -1955,7 +1971,7 @@ function renderVisualCardDOM(p1Type, p1Serial, p1Model, p1Impeller, p1Owner, p2T
                         <div style="text-align: left;">
                             <label class="pump-field-label">Tulajdonos</label>
                             <div style="position: relative;">
-                                <input type="text" id="webP1Owner" value="${p1Owner}" list="townOwnerOptions" oninput="saveCurrentVisualPump(false)" placeholder="-- Válassz vagy írj be települést --" style="width: 100%; padding: 10px 32px 10px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 14px; outline: none; box-sizing: border-box;">
+                                <input type="text" id="webP1Owner" value="${p1Owner}" list="townOwnerOptions" oninput="saveCurrentVisualPump(false)" placeholder="" style="width: 100%; padding: 10px 32px 10px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 14px; outline: none; box-sizing: border-box;">
                                 ${p1Owner ? '<span onclick="clearWebInput(\'webP1Owner\')" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 14px; font-weight: bold; color: #94a3b8; cursor: pointer; user-select: none;" title="Mező törlése">✕</span>' : ''}
                             </div>
                         </div>
@@ -1998,7 +2014,7 @@ function renderVisualCardDOM(p1Type, p1Serial, p1Model, p1Impeller, p1Owner, p2T
                         <div style="text-align: left;">
                             <label class="pump-field-label">Tulajdonos</label>
                             <div style="position: relative;">
-                                <input type="text" id="webP2Owner" value="${p2Owner}" list="townOwnerOptions" oninput="saveCurrentVisualPump(false)" placeholder="-- Válassz vagy írj be települést --" style="width: 100%; padding: 10px 32px 10px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 14px; outline: none; box-sizing: border-box;">
+                                <input type="text" id="webP2Owner" value="${p2Owner}" list="townOwnerOptions" oninput="saveCurrentVisualPump(false)" placeholder="" style="width: 100%; padding: 10px 32px 10px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 14px; outline: none; box-sizing: border-box;">
                                 ${p2Owner ? '<span onclick="clearWebInput(\'webP2Owner\')" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 14px; font-weight: bold; color: #94a3b8; cursor: pointer; user-select: none;" title="Mező törlése">✕</span>' : ''}
                             </div>
                         </div>
@@ -2009,7 +2025,7 @@ function renderVisualCardDOM(p1Type, p1Serial, p1Model, p1Impeller, p1Owner, p2T
                 <div class="pump-note-box" style="margin-top: 16px; border-radius: 14px; padding: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.04);">
                     <label class="pump-card-title" style="display: block; font-size: 13px; font-weight: bold; margin-bottom: 6px;">📝 Megjegyzés / Észrevételek</label>
                     <div style="position: relative;">
-                        <textarea id="webPNote" oninput="saveCurrentVisualPump(false)" placeholder="Írj megjegyzést a szivattyúk állapotáról..." style="width: 100%; padding: 10px 32px 10px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 14px; outline: none; box-sizing: border-box; resize: vertical; min-height: 60px;">${pNote || ''}</textarea>
+                        <textarea id="webPNote" oninput="saveCurrentVisualPump(false)" placeholder="" style="width: 100%; padding: 10px 32px 10px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 14px; outline: none; box-sizing: border-box; resize: vertical; min-height: 60px;">${pNote || ''}</textarea>
                         ${pNote ? '<span onclick="clearWebInput(\'webPNote\')" style="position: absolute; right: 10px; top: 12px; color: #94a3b8; font-weight: bold; cursor: pointer; font-size: 14px;">✕</span>' : ''}
                     </div>
                 </div>
@@ -2300,25 +2316,104 @@ function togglePumpStatusDropdown(e) {
 
 function selectPumpStatusOption(val) {
     selectedPumpStatusValue = val;
+    selectedPumpWarehouseStatusValue = val;
     const selectedSpan = document.getElementById('pumpCustomStatusSelected');
     const menu = document.getElementById('pumpCustomStatusMenu');
 
     if (selectedSpan) {
-        if (val === '1') {
-            selectedSpan.innerHTML = '<span style="background: #15803d; color: #ffffff; font-weight: 800; padding: 3px 10px; border-radius: 20px; font-size: 12px; display: inline-block;">• Üzemel</span>';
-        } else if (val === '2') {
-            selectedSpan.innerHTML = '<span style="background: #dc2626; color: #ffffff; font-weight: 800; padding: 3px 10px; border-radius: 20px; font-size: 12px; display: inline-block;">• Hibás</span>';
-        } else if (val === '0') {
-            selectedSpan.innerHTML = '<span style="background: #475569; color: #ffffff; font-weight: 800; padding: 3px 10px; border-radius: 20px; font-size: 12px; display: inline-block;">Nincs szivattyú</span>';
+        if (currentPumpSubTab === 'warehouse') {
+            if (val === 'VAN') {
+                selectedSpan.innerHTML = '<span style="background: #15803d; color: #ffffff; font-weight: 800; padding: 3px 10px; border-radius: 20px; font-size: 12px; display: inline-block;">● Van</span>';
+            } else if (val === 'NINCS') {
+                selectedSpan.innerHTML = '<span style="background: #dc2626; color: #ffffff; font-weight: 800; padding: 3px 10px; border-radius: 20px; font-size: 12px; display: inline-block;">● Nincs</span>';
+            } else {
+                selectedSpan.innerHTML = '<span style="font-size: 13px; font-weight: 600;">Minden állapot</span>';
+            }
+        } else if (currentPumpSubTab === 'repair') {
+            if (val === '0') {
+                selectedSpan.innerHTML = '<span style="background: #dc2626; color: #ffffff; font-weight: 800; padding: 3px 10px; border-radius: 20px; font-size: 12px; display: inline-block;">● Nincs</span>';
+            } else if (val === '1' || val === 'VARA') {
+                selectedSpan.innerHTML = '<span style="background: #2e7d32; color: #ffffff; font-weight: 800; padding: 3px 10px; border-radius: 20px; font-size: 12px; display: inline-block;">● Javításra vár</span>';
+            } else if (val === '2' || val === 'BEKULDVE') {
+                selectedSpan.innerHTML = '<span style="background: #f59e0b; color: #0f172a; font-weight: 800; padding: 3px 10px; border-radius: 20px; font-size: 12px; display: inline-block;">● Javításra beküldve</span>';
+            } else {
+                selectedSpan.innerHTML = '<span style="font-size: 13px; font-weight: 600;">Minden állapot</span>';
+            }
         } else {
-            selectedSpan.innerHTML = '<span style="font-size: 13px; font-weight: 600;">Minden állapot</span>';
+            if (val === '1') {
+                selectedSpan.innerHTML = '<span style="background: #15803d; color: #ffffff; font-weight: 800; padding: 3px 10px; border-radius: 20px; font-size: 12px; display: inline-block;">● Üzemel</span>';
+            } else if (val === '2') {
+                selectedSpan.innerHTML = '<span style="background: #dc2626; color: #ffffff; font-weight: 800; padding: 3px 10px; border-radius: 20px; font-size: 12px; display: inline-block;">● Hibás</span>';
+            } else if (val === '0') {
+                selectedSpan.innerHTML = '<span style="background: #475569; color: #ffffff; font-weight: 800; padding: 3px 10px; border-radius: 20px; font-size: 12px; display: inline-block;">Nincs szivattyú</span>';
+            } else {
+                selectedSpan.innerHTML = '<span style="font-size: 13px; font-weight: 600;">Minden állapot</span>';
+            }
         }
     }
 
     if (menu) menu.style.display = 'none';
 
     currentPumpPage = 1;
-    renderPumpTable();
+    currentPumpWarehousePage = 1;
+    renderActivePumpTabTable();
+}
+
+function updatePumpStatusDropdownUI() {
+    const menu = document.getElementById('pumpCustomStatusMenu');
+    const selectedSpan = document.getElementById('pumpCustomStatusSelected');
+    if (!menu) return;
+
+    selectedPumpStatusValue = 'ALL';
+    selectedPumpWarehouseStatusValue = 'ALL';
+
+    if (selectedSpan) {
+        selectedSpan.innerHTML = '<span style="font-size: 13px; font-weight: 600;">Minden állapot</span>';
+    }
+
+    if (currentPumpSubTab === 'warehouse') {
+        menu.innerHTML = `
+            <div class="custom-dropdown-option" onclick="selectPumpStatusOption('ALL')">
+                <span style="font-size: 13px; font-weight: 600;">Minden állapot</span>
+            </div>
+            <div class="custom-dropdown-option" onclick="selectPumpStatusOption('VAN')">
+                <span style="background: #15803d; color: #ffffff; font-weight: 800; padding: 4px 12px; border-radius: 20px; font-size: 12px; display: inline-block;">● Van</span>
+            </div>
+            <div class="custom-dropdown-option" onclick="selectPumpStatusOption('NINCS')">
+                <span style="background: #dc2626; color: #ffffff; font-weight: 800; padding: 4px 12px; border-radius: 20px; font-size: 12px; display: inline-block;">● Nincs</span>
+            </div>
+        `;
+    } else if (currentPumpSubTab === 'repair') {
+        menu.innerHTML = `
+            <div class="custom-dropdown-option" onclick="selectPumpStatusOption('ALL')">
+                <span style="font-size: 13px; font-weight: 600;">Minden állapot</span>
+            </div>
+            <div class="custom-dropdown-option" onclick="selectPumpStatusOption('0')">
+                <span style="background: #dc2626; color: #ffffff; font-weight: 800; padding: 4px 12px; border-radius: 20px; font-size: 12px; display: inline-block;">● Nincs</span>
+            </div>
+            <div class="custom-dropdown-option" onclick="selectPumpStatusOption('1')">
+                <span style="background: #2e7d32; color: #ffffff; font-weight: 800; padding: 4px 12px; border-radius: 20px; font-size: 12px; display: inline-block;">● Javításra vár</span>
+            </div>
+            <div class="custom-dropdown-option" onclick="selectPumpStatusOption('2')">
+                <span style="background: #f59e0b; color: #0f172a; font-weight: 800; padding: 4px 12px; border-radius: 20px; font-size: 12px; display: inline-block;">● Javításra beküldve</span>
+            </div>
+        `;
+    } else {
+        menu.innerHTML = `
+            <div class="custom-dropdown-option" onclick="selectPumpStatusOption('ALL')">
+                <span style="font-size: 13px; font-weight: 600;">Minden állapot</span>
+            </div>
+            <div class="custom-dropdown-option" onclick="selectPumpStatusOption('1')">
+                <span style="background: #15803d; color: #ffffff; font-weight: 800; padding: 4px 12px; border-radius: 20px; font-size: 12px; display: inline-block;">● Üzemel</span>
+            </div>
+            <div class="custom-dropdown-option" onclick="selectPumpStatusOption('2')">
+                <span style="background: #dc2626; color: #ffffff; font-weight: 800; padding: 4px 12px; border-radius: 20px; font-size: 12px; display: inline-block;">● Hibás</span>
+            </div>
+            <div class="custom-dropdown-option" onclick="selectPumpStatusOption('0')">
+                <span style="background: #475569; color: #ffffff; font-weight: 800; padding: 4px 12px; border-radius: 20px; font-size: 12px; display: inline-block;">Nincs szivattyú</span>
+            </div>
+        `;
+    }
 }
 
 function togglePumpWhStatusDropdown(e) {
@@ -2383,6 +2478,14 @@ document.addEventListener('click', function(e) {
 });
 
 function exportPumpToExcel() {
+    if (currentPumpSubTab === 'warehouse') {
+        exportWarehouseToExcel();
+        return;
+    }
+    if (currentPumpSubTab === 'repair') {
+        exportRepairPumpsToExcel();
+        return;
+    }
     const townsToInclude = Object.keys(streetMapData).sort((a, b) => a.localeCompare(b, 'hu'));
     let csvRows = [];
 
@@ -2478,7 +2581,150 @@ function exportPumpToExcel() {
     document.body.removeChild(link);
 }
 
+function exportWarehouseToExcel() {
+    const townsToInclude = Object.keys(streetMapData).sort((a, b) => a.localeCompare(b, 'hu'));
+    let csvRows = [];
+
+    townsToInclude.forEach(town => {
+        const streets = (streetMapData[town] || []).slice().sort((a, b) => a.localeCompare(b, 'hu'));
+        streets.forEach(street => {
+            const existing = pumpWarehouseRecords.find(r =>
+                normalizeStreetName(r.settlementName) === normalizeStreetName(town) &&
+                normalizeStreetName(r.streetName) === normalizeStreetName(street)
+            );
+
+            if (existing) {
+                const pumps = Array.isArray(existing.pumps) ? existing.pumps : [];
+                const hasVan = pumps.some(p => Number(p.state) === 1);
+                const statusText = hasVan ? 'Van' : 'Nincs';
+                let pumpsSummary = '-';
+                if (pumps.length > 0) {
+                    const activePumps = pumps.filter(p => p.type || p.serial || p.model || p.owner);
+                    if (activePumps.length > 0) {
+                        pumpsSummary = activePumps.map((p, i) => {
+                            return `${i + 1}. [${[p.type, p.model, p.serial, p.impeller ? `j.k: ${p.impeller}` : '', p.owner ? `tul: ${p.owner}` : ''].filter(Boolean).join(' | ')}]`;
+                        }).join(' ');
+                    }
+                }
+
+                csvRows.push({
+                    town: town,
+                    street: street,
+                    statusText: statusText,
+                    pumpsSummary: pumpsSummary,
+                    dateStr: existing.dateString || '-',
+                    note: existing.note || '-',
+                    uploader: existing.userName || existing.recorderName || existing.recordedBy || existing.user || existing.rogzito || '-'
+                });
+            }
+        });
+    });
+
+    if (csvRows.length === 0) {
+        alert("Nincs letölthető raktári szivattyú adat!");
+        return;
+    }
+
+    let csvContent = "\uFEFF";
+    csvContent += "Település;Utca / Átemelő;Állapot;Raktári Szivattyúk;Frissítés Dátuma;Megjegyzés;Rögzítő Neve\n";
+
+    csvRows.forEach((item) => {
+        const line = [
+            `"${(item.town || '').replace(/"/g, '""')}"`,
+            `"${(item.street || '').replace(/"/g, '""')}"`,
+            `"${(item.statusText || '').replace(/"/g, '""')}"`,
+            `"${(item.pumpsSummary || '-').replace(/"/g, '""')}"`,
+            `"${(item.dateStr || '-').replace(/"/g, '""')}"`,
+            `"${(item.note || '-').replace(/"/g, '""')}"`,
+            `"${(item.uploader || '-').replace(/"/g, '""')}"`
+        ].join(";");
+
+        csvContent += line + "\n";
+    });
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement("a");
+    const url = URL.createObjectURL(blob);
+    const dateStr = new Date().toISOString().slice(0, 10);
+    const fileName = `Szivattyu_Raktar_${dateStr}.csv`;
+
+    link.setAttribute("href", url);
+    link.setAttribute("download", fileName);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+}
+
+function exportRepairPumpsToExcel() {
+    const townsToInclude = Object.keys(streetMapData).sort((a, b) => a.localeCompare(b, 'hu'));
+    let csvRows = [];
+
+    townsToInclude.forEach(town => {
+        const streets = (streetMapData[town] || []).slice().sort((a, b) => a.localeCompare(b, 'hu'));
+        streets.forEach(street => {
+            const existing = repairPumpsRecords.find(r =>
+                normalizeStreetName(r.settlementName) === normalizeStreetName(town) &&
+                normalizeStreetName(r.streetName) === normalizeStreetName(street)
+            );
+
+            if (existing) {
+                const repState = Number(existing.state || 1);
+                const statusText = repState === 2 ? 'Javítás beküldve' : 'Javításra vár';
+                const parts = [existing.pumpType, existing.pumpModel, existing.pumpSerial, existing.pumpImpeller ? `j.k: ${existing.pumpImpeller}` : '', existing.pumpOwner ? `tul: ${existing.pumpOwner}` : ''].filter(Boolean).join(' | ');
+
+                csvRows.push({
+                    town: town,
+                    street: street,
+                    statusText: statusText,
+                    pumpDetails: parts || '-',
+                    dateStr: existing.dateString || '-',
+                    note: existing.note || '-',
+                    uploader: existing.userName || existing.recorderName || existing.recordedBy || existing.user || existing.rogzito || '-'
+                });
+            }
+        });
+    });
+
+    if (csvRows.length === 0) {
+        alert("Nincs letölthető javítandó szivattyú adat!");
+        return;
+    }
+
+    let csvContent = "\uFEFF";
+    csvContent += "Település;Utca / Átemelő;Állapot;Szivattyú Adatai;Frissítés Dátuma;Megjegyzés;Rögzítő Neve\n";
+
+    csvRows.forEach((item) => {
+        const line = [
+            `"${(item.town || '').replace(/"/g, '""')}"`,
+            `"${(item.street || '').replace(/"/g, '""')}"`,
+            `"${(item.statusText || '').replace(/"/g, '""')}"`,
+            `"${(item.pumpDetails || '-').replace(/"/g, '""')}"`,
+            `"${(item.dateStr || '-').replace(/"/g, '""')}"`,
+            `"${(item.note || '-').replace(/"/g, '""')}"`,
+            `"${(item.uploader || '-').replace(/"/g, '""')}"`
+        ].join(";");
+
+        csvContent += line + "\n";
+    });
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement("a");
+    const url = URL.createObjectURL(blob);
+    const dateStr = new Date().toISOString().slice(0, 10);
+    const fileName = `Javitando_Szivattyuk_${dateStr}.csv`;
+
+    link.setAttribute("href", url);
+    link.setAttribute("download", fileName);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+}
+
 function renderPumpTable() {
+    if (currentPumpSubTab !== 'operational') {
+        renderActivePumpTabTable();
+        return;
+    }
     renderPumpStreetList();
 
     const tbody = document.getElementById('pumpTableBody');
@@ -2489,6 +2735,19 @@ function renderPumpTable() {
 
     if (!tbody) return;
     tbody.innerHTML = '';
+
+    const headerRow = document.getElementById('pumpTableHeaderRow');
+    if (headerRow) {
+        headerRow.innerHTML = `
+            <th style="width: 12%;">Frissítés Dátuma</th>
+            <th style="width: 12%;">Település</th>
+            <th style="width: 15%;">Utca</th>
+            <th style="width: 18%;">1. sz. Szivattyú</th>
+            <th style="width: 18%;">2. sz. Szivattyú</th>
+            <th style="width: 13%;">Megjegyzés</th>
+            <th style="width: 12%; white-space: nowrap;">Rögzítő Neve</th>
+        `;
+    }
 
     const townsToInclude = plantFilter === 'ALL' ? Object.keys(streetMapData) : [plantFilter];
     let allStreetRows = [];
@@ -2879,6 +3138,7 @@ function initDashboard() {
                 });
                 cleaningRecords = list;
                 renderCleaningTable();
+                updateAllHeaderCounters();
             }, (error) => {
                 console.warn("Firestore cleaning_records snapshot error:", error);
             });
@@ -2918,6 +3178,7 @@ function initDashboard() {
                 });
                 pumpRecords = list;
                 renderPumpTable();
+                updateAllHeaderCounters();
             }, (error) => {
                 console.warn("Firestore pump_records snapshot error:", error);
             });
@@ -2945,9 +3206,48 @@ function initDashboard() {
                     });
                 });
                 pumpWarehouseRecords = list;
-                renderPumpWarehouseTable();
+                if (currentWarehouseSubTab === 'stock') {
+                    renderPumpWarehouseTable();
+                }
+                updateAllHeaderCounters();
             }, (error) => {
                 console.warn("Firestore pump_warehouse snapshot error:", error);
+            });
+
+            db.collection("repair_pumps").onSnapshot((snapshot) => {
+                const list = [];
+                snapshot.forEach((doc) => {
+                    const data = doc.data() || {};
+                    const rawEmail = String(data.userEmail || data.user_email || data.email || "").trim().toLowerCase();
+                    const rawName = String(data.userName || data.recorderName || data.recordedBy || data.userNameStr || data.user || data.rogzito || data.modifiedBy || "").trim();
+                    const settlement = String(data.settlementName || data.telepules || "Apaj").trim();
+                    const rawStreet = String(data.streetName || data.utca || "Helyszín").trim();
+                    const street = applyRename(settlement, rawStreet);
+
+                    list.push({
+                        id: doc.id,
+                        settlementName: settlement,
+                        streetName: street,
+                        state: Number(data.state || 1),
+                        pumpType: String(data.pumpType || data.fajta || data.type || ""),
+                        pumpSerial: String(data.pumpSerial || data.gyariSzam || data.serial || ""),
+                        pumpModel: String(data.pumpModel || data.tipus || data.model || ""),
+                        pumpImpeller: String(data.pumpImpeller || data.jarokerekSzam || data.impeller || ""),
+                        pumpOwner: String(data.pumpOwner || data.tulajdonos || data.owner || ""),
+                        dateString: data.dateString || "",
+                        timestamp: Number(data.timestamp) || 0,
+                        note: String(data.note || data.megjegyzes || ""),
+                        userEmail: rawEmail,
+                        userName: resolveDisplayName(rawName, rawEmail)
+                    });
+                });
+                repairPumpsRecords = list;
+                if (currentWarehouseSubTab === 'repair') {
+                    renderPumpWarehouseTable();
+                }
+                updateAllHeaderCounters();
+            }, (error) => {
+                console.warn("Firestore repair_pumps snapshot error:", error);
             });
 
         } catch (e) {
@@ -2957,97 +3257,457 @@ function initDashboard() {
 }
 
 let pumpWarehouseRecords = [];
+let repairPumpsRecords = [];
+let currentWarehouseSubTab = 'stock'; // 'stock' or 'repair'
+let currentPumpSubTab = 'operational'; // 'operational', 'warehouse', 'repair'
 let currentPumpWarehousePage = 1;
 let currentWarehouseVisualTown = '';
 let currentWarehouseVisualStreet = '';
 let currentWarehousePumps = [];
+let currentRepairState = 1;
 let webWarehouseSaveTimeout = null;
 
-function openWarehouseVisualView(town, street) {
-    const visualContainer = document.getElementById('pumpWarehouseVisualContainer');
-    if (!visualContainer) return;
-
-    currentWarehouseVisualTown = (town || '').replace(/_/g, ' ');
-    currentWarehouseVisualStreet = (street || '').replace(/_/g, ' ');
-
+function openRepairModal(town, street) {
     const normTown = normalizeStreetName(town);
     const normStreet = normalizeStreetName(street);
 
-    let record = pumpWarehouseRecords.find(r =>
+    const record = (repairPumpsRecords || []).find(r =>
         normalizeStreetName(r.settlementName) === normTown &&
         normalizeStreetName(r.streetName) === normStreet
     );
 
-    function populateFromRecord(rec) {
-        if (rec && Array.isArray(rec.pumps) && rec.pumps.length > 0) {
-            currentWarehousePumps = rec.pumps.map(p => {
-                const isActive = p.active !== undefined ? Boolean(p.active) : (Number(p.state) === 1);
-                return {
-                    state: isActive ? 1 : 0,
-                    active: isActive,
-                    type: p.fajta || p.type || '',
-                    fajta: p.fajta || p.type || '',
-                    serial: p.gyariSzam || p.serial || '',
-                    gyariSzam: p.gyariSzam || p.serial || '',
-                    model: p.tipus || p.model || '',
-                    tipus: p.tipus || p.model || '',
-                    impeller: p.jarokerekSzam || p.impeller || '',
-                    jarokerekSzam: p.jarokerekSzam || p.impeller || '',
-                    owner: p.tulajdonos || p.owner || '',
-                    tulajdonos: p.tulajdonos || p.owner || ''
-                };
-            });
+    let repairState = 0;
+    if (record) {
+        if (Number(record.state) === 2 || record.status === 'javitas_bekuldve' || record.status === '2') {
+            repairState = 2;
+        } else if (Number(record.state) === 1 || record.status === 'javitasra_var' || record.status === '1') {
+            repairState = 1;
         } else {
-            currentWarehousePumps = [{
-                state: 0,
-                active: false,
-                type: '',
-                fajta: '',
-                serial: '',
-                gyariSzam: '',
-                model: '',
-                tipus: '',
-                impeller: '',
-                jarokerekSzam: '',
-                owner: '',
-                tulajdonos: ''
-            }];
+            repairState = 0;
+        }
+    } else {
+        repairState = 0;
+    }
+    currentRepairState = repairState;
+
+    let pType = record ? (record.pumpType || record.type || record.fajta || '') : '';
+    let pSerial = record ? (record.pumpSerial || record.serial || record.gyariSzam || '') : '';
+    let pModel = record ? (record.pumpModel || record.model || record.tipus || '') : '';
+    let pImpeller = record ? (record.pumpImpeller || record.impeller || record.jarokerekSzam || '') : '';
+    let pOwner = record ? (record.pumpOwner || record.owner || record.tulajdonos || '') : '';
+    let pNote = record ? (record.note || record.megjegyzes || '') : '';
+
+    let modalEl = document.getElementById('repairModalOverlay');
+    if (!modalEl) {
+        modalEl = document.createElement('div');
+        modalEl.id = 'repairModalOverlay';
+        modalEl.style.cssText = 'position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.7); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; z-index: 99999; padding: 16px; box-sizing: border-box;';
+        document.body.appendChild(modalEl);
+    }
+    modalEl.onclick = function(e) {
+        if (e.target === modalEl || e.target.id === 'repairModalOverlay') {
+            closeRepairModal();
+        }
+    };
+
+    const defaultTowns = ["Apaj", "Kunszentmiklós", "Apostag", "Dunavecse", "Szabadszállás", "Kunadacs", "Szalkszentmárton", "Tass", "Kunpeszér"];
+    const ownerOptionsHTML = ['<option value="">-- Válassz települést --</option>', ...defaultTowns.map(t => `<option value="${t}" ${t === pOwner ? 'selected' : ''}>${t}</option>`)].join('');
+
+    function updateModalContent() {
+        let btnBg = '#dc2626';
+        let btnTextColor = '#ffffff';
+        let statusText = '● Nincs';
+
+        if (currentRepairState === 1) {
+            btnBg = '#2e7d32';
+            btnTextColor = '#ffffff';
+            statusText = '● Javításra vár';
+        } else if (currentRepairState === 2) {
+            btnBg = '#f59e0b';
+            btnTextColor = '#0f172a';
+            statusText = '● Javításra beküldve';
         }
 
-        const pNote = rec ? (rec.megjegyzes || rec.note || '') : '';
-        renderWarehouseCardDOM(pNote);
-    }
+        modalEl.innerHTML = `
+            <div class="visual-modal-card" style="border-radius: 16px; box-shadow: 0 8px 24px rgba(0,0,0,0.12); width: 100%; max-width: 520px; max-height: 90vh; overflow-y: auto; margin: 0 auto; border: 1px solid #cbd5e1; padding: 0;">
+                <!-- Full-width Blue Header Bar (identical to Raktár) -->
+                <div class="visual-modal-header" style="background: #0284c7; padding: 16px 20px; border-top-left-radius: 15px; border-top-right-radius: 15px; display: flex; justify-content: space-between; align-items: center;">
+                    <div>
+                        <h3 style="font-size: 20px; font-weight: bold; margin: 0; color: #ffffff;">${escapeHTML(street)}</h3>
+                        <p style="font-size: 13px; color: #e0f7fa; margin: 2px 0 0 0;">${escapeHTML(town)} • Javítandó szivattyú</p>
+                    </div>
+                    <button onclick="closeRepairModal()" style="background: rgba(255, 255, 255, 0.2); border: none; color: white; padding: 6px 14px; border-radius: 20px; font-weight: bold; cursor: pointer; font-size: 13px;">✕ Bezárás</button>
+                </div>
 
-    populateFromRecord(record);
+                <div style="padding: 20px;">
+                    <!-- Status Toggle Block -->
+                    <div style="margin-bottom: 14px;">
+                        <label style="display: block; font-size: 11.5px; font-weight: bold; color: #64748b; margin-bottom: 4px;">Javítás állapota (kattints a váltáshoz)</label>
+                        <div id="repairStateBtn" data-state="${currentRepairState}" style="text-align: center; background: ${btnBg}; color: ${btnTextColor}; padding: 11px 16px; border-radius: 12px; font-weight: bold; font-size: 13.5px; cursor: pointer; user-select: none; transition: all 0.2s ease; box-shadow: 0 2px 6px rgba(0,0,0,0.12);">
+                            ${statusText}
+                        </div>
+                    </div>
 
-    visualContainer.style.display = 'block';
-    visualContainer.scrollIntoView({ behavior: 'smooth' });
+                    <!-- 1. Belső kártya: Szivattyú adatai (1 oszlopos, felülről lefelé) -->
+                    <div class="modal-inner-card" style="border-radius: 14px; padding: 14px; margin-bottom: 12px;">
+                        <div style="text-align: left; margin-bottom: 10px;">
+                            <label style="display: block; font-size: 11.5px; font-weight: bold; margin-bottom: 3px;">Fajtája</label>
+                            <input type="text" id="modalRepairType" value="${escapeHTML(pType)}" list="pumpTypeOptions" placeholder="" oninput="saveCurrentRepairPump('${escapeHTML(town)}', '${escapeHTML(street)}')" autocomplete="off" style="width: 100%; padding: 9px 11px; border-radius: 8px; font-size: 13px; font-weight: 600; box-sizing: border-box;">
+                        </div>
+                        <div style="text-align: left; margin-bottom: 10px;">
+                            <label style="display: block; font-size: 11.5px; font-weight: bold; margin-bottom: 3px;">Gyári száma</label>
+                            <input type="text" id="modalRepairSerial" value="${escapeHTML(pSerial)}" placeholder="" oninput="saveCurrentRepairPump('${escapeHTML(town)}', '${escapeHTML(street)}')" autocomplete="off" style="width: 100%; padding: 9px 11px; border-radius: 8px; font-size: 13px; font-weight: 600; box-sizing: border-box;">
+                        </div>
+                        <div style="text-align: left; margin-bottom: 10px;">
+                            <label style="display: block; font-size: 11.5px; font-weight: bold; margin-bottom: 3px;">Típus</label>
+                            <input type="text" id="modalRepairModel" value="${escapeHTML(pModel)}" placeholder="" oninput="saveCurrentRepairPump('${escapeHTML(town)}', '${escapeHTML(street)}')" autocomplete="off" style="width: 100%; padding: 9px 11px; border-radius: 8px; font-size: 13px; font-weight: 600; box-sizing: border-box;">
+                        </div>
+                        <div style="text-align: left; margin-bottom: 10px;">
+                            <label style="display: block; font-size: 11.5px; font-weight: bold; margin-bottom: 3px;">Járókerék száma</label>
+                            <input type="text" id="modalRepairImpeller" value="${escapeHTML(pImpeller)}" placeholder="" oninput="saveCurrentRepairPump('${escapeHTML(town)}', '${escapeHTML(street)}')" autocomplete="off" style="width: 100%; padding: 9px 11px; border-radius: 8px; font-size: 13px; font-weight: 600; box-sizing: border-box;">
+                        </div>
+                        <div style="text-align: left;">
+                            <label style="display: block; font-size: 11.5px; font-weight: bold; margin-bottom: 3px;">Tulajdonos</label>
+                            <div style="position: relative;">
+                                <input type="text" id="modalRepairOwner" value="${pOwner}" list="townOwnerOptions" oninput="saveCurrentRepairPump('${escapeHTML(town)}', '${escapeHTML(street)}')" placeholder="" style="width: 100%; padding: 9px 30px 9px 11px; border-radius: 8px; font-size: 13px; font-weight: 600; box-sizing: border-box;">
+                                ${pOwner ? `<span onclick="document.getElementById('modalRepairOwner').value=''; saveCurrentRepairPump('${escapeHTML(town)}', '${escapeHTML(street)}');" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 13px; font-weight: bold; color: #94a3b8; cursor: pointer; user-select: none;" title="Mező törlése">✕</span>` : ''}
+                            </div>
+                        </div>
+                    </div>
 
-    // Live fetch from Firestore to ensure 100% fresh data on open
-    const docId = `${currentWarehouseVisualTown}_${currentWarehouseVisualStreet}`.replace(/\s+/g, '_').replace(/\./g, '_').replace(/\//g, '_');
-    if (typeof firebase !== 'undefined') {
-        try {
-            firebase.firestore().collection("pump_warehouse").doc(docId).get()
-                .then(doc => {
-                    if (doc.exists) {
-                        const data = doc.data();
-                        const freshRecord = { id: doc.id, ...data };
-                        const existingIdx = pumpWarehouseRecords.findIndex(r => r.id === doc.id || (normalizeStreetName(r.settlementName) === normTown && normalizeStreetName(r.streetName) === normStreet));
-                        if (existingIdx >= 0) {
-                            pumpWarehouseRecords[existingIdx] = freshRecord;
-                        } else {
-                            pumpWarehouseRecords.unshift(freshRecord);
-                        }
-                        populateFromRecord(freshRecord);
-                    }
-                })
-                .catch(err => {
-                    console.error("Firestore get error for warehouse doc:", err);
-                });
-        } catch (e) {
-            console.error("Firebase fetch error:", e);
+                    <!-- 2. Belső kártya: Megjegyzés -->
+                    <div class="modal-inner-card" style="border-radius: 14px; padding: 14px;">
+                        <label style="display: block; font-size: 12.5px; font-weight: bold; margin-bottom: 6px;">📝 Megjegyzés / Észrevételek</label>
+                        <textarea id="modalRepairNote" oninput="saveCurrentRepairPump('${escapeHTML(town)}', '${escapeHTML(street)}')" placeholder="" style="width: 100%; padding: 10px; border-radius: 8px; font-size: 13px; min-height: 65px; resize: vertical; box-sizing: border-box;">${escapeHTML(pNote)}</textarea>
+                    </div>
+                </div>
+            </div>
+        `;
+
+        const btnState = document.getElementById('repairStateBtn');
+        if (btnState) {
+            btnState.onclick = () => {
+                let nextState = 0;
+                if (currentRepairState === 0) nextState = 1;
+                else if (currentRepairState === 1) nextState = 2;
+                else nextState = 0;
+
+                currentRepairState = nextState;
+                btnState.dataset.state = String(nextState);
+
+                let btnBg = '#dc2626';
+                let btnTextColor = '#ffffff';
+                let statusText = '● Nincs';
+
+                if (currentRepairState === 1) {
+                    btnBg = '#2e7d32';
+                    btnTextColor = '#ffffff';
+                    statusText = '● Javításra vár';
+                } else if (currentRepairState === 2) {
+                    btnBg = '#f59e0b';
+                    btnTextColor = '#0f172a';
+                    statusText = '● Javításra beküldve';
+                }
+
+                btnState.style.background = btnBg;
+                btnState.style.color = btnTextColor;
+                btnState.innerHTML = statusText;
+
+                saveCurrentRepairPump(town, street, false);
+            };
         }
     }
+
+    updateModalContent();
+    modalEl.style.display = 'flex';
+}
+
+function closeRepairModal() {
+    const modalEl = document.getElementById('repairModalOverlay');
+    if (modalEl) modalEl.style.display = 'none';
+}
+
+let repairAutoSaveTimeout = null;
+
+function saveCurrentRepairPump(town, street, shouldReRender = false) {
+    const pType = document.getElementById('modalRepairType') ? document.getElementById('modalRepairType').value.trim() : '';
+    const pSerial = document.getElementById('modalRepairSerial') ? document.getElementById('modalRepairSerial').value.trim() : '';
+    const pModel = document.getElementById('modalRepairModel') ? document.getElementById('modalRepairModel').value.trim() : '';
+    const pImpeller = document.getElementById('modalRepairImpeller') ? document.getElementById('modalRepairImpeller').value.trim() : '';
+    const pOwner = document.getElementById('modalRepairOwner') ? document.getElementById('modalRepairOwner').value.trim() : '';
+    const pNote = document.getElementById('modalRepairNote') ? document.getElementById('modalRepairNote').value.trim() : '';
+
+    const btnState = document.getElementById('repairStateBtn');
+    let stState = (btnState && btnState.dataset && btnState.dataset.state !== undefined)
+        ? Number(btnState.dataset.state)
+        : (currentRepairState !== undefined ? Number(currentRepairState) : 0);
+
+    const normTown = normalizeStreetName(town);
+    const normStreet = normalizeStreetName(street);
+    const docId = `${town}_${street.replace(/\s+/g, '_')}`.replace(/\./g, '_').replace(/\//g, '_');
+    const hasData = pType || pSerial || pModel || pImpeller || pOwner || pNote;
+
+    if (!hasData && stState === 0) {
+        if (typeof firebase !== 'undefined' && firebase.firestore) {
+            firebase.firestore().collection("repair_pumps").doc(docId).delete().catch(() => {});
+        }
+        const existingIdx = repairPumpsRecords.findIndex(r => r.id === docId || (normalizeStreetName(r.settlementName) === normTown && normalizeStreetName(r.streetName) === normStreet));
+        if (existingIdx >= 0) repairPumpsRecords.splice(existingIdx, 1);
+        renderPumpWarehouseTable();
+        return;
+    }
+
+    const dateStr = getTodayDateString();
+    const nameToSave = getLoggedInAdminName();
+    const nowTs = Date.now();
+
+    const payload = {
+        id: docId,
+        settlementName: town,
+        city: town,
+        telepules: town,
+        streetName: street,
+        street: street,
+        utca: street,
+        state: stState,
+        status: stState === 2 ? "javitas_bekuldve" : (stState === 1 ? "javitasra_var" : "nincs"),
+        pumpType: pType,
+        type: pType,
+        fajta: pType,
+        pumpSerial: pSerial,
+        serial: pSerial,
+        gyariSzam: pSerial,
+        pumpModel: pModel,
+        model: pModel,
+        tipus: pModel,
+        pumpImpeller: pImpeller,
+        impeller: pImpeller,
+        jarokerekSzam: pImpeller,
+        pumpOwner: pOwner,
+        owner: pOwner,
+        tulajdonos: pOwner,
+        note: pNote,
+        notes: pNote,
+        megjegyzes: pNote,
+        dateString: dateStr,
+        date: dateStr,
+        datum: dateStr,
+        userEmail: getLoggedInAdminEmail(),
+        timestamp: nowTs,
+        updatedAt: nowTs
+    };
+    if (nameToSave) {
+        payload.userName = nameToSave;
+        payload.recorderName = nameToSave;
+        payload.recordedBy = nameToSave;
+        payload.rogzito = nameToSave;
+    }
+
+    const existingIdx = repairPumpsRecords.findIndex(r => r.id === docId || (normalizeStreetName(r.settlementName) === normTown && normalizeStreetName(r.streetName) === normStreet));
+    if (existingIdx >= 0) {
+        repairPumpsRecords[existingIdx] = { ...repairPumpsRecords[existingIdx], ...payload, id: docId };
+    } else {
+        repairPumpsRecords.unshift({ id: docId, ...payload });
+    }
+
+    renderPumpWarehouseTable();
+
+    if (repairAutoSaveTimeout) clearTimeout(repairAutoSaveTimeout);
+    repairAutoSaveTimeout = setTimeout(() => {
+        if (typeof firebase !== 'undefined' && firebase.firestore) {
+            firebase.firestore().collection("repair_pumps").doc(docId).set(payload, { merge: true })
+                .then(() => console.log("✔ Debounced auto-saved to repair_pumps:", docId, stState))
+                .catch(e => console.error("Error saving repair pump:", e));
+        }
+    }, 400);
+}
+
+function deleteRepairModalData(town, street) {
+    if (repairAutoSaveTimeout) {
+        clearTimeout(repairAutoSaveTimeout);
+        repairAutoSaveTimeout = null;
+    }
+
+    const docId = `${town}_${street.replace(/\s+/g, '_')}`.replace(/\./g, '_').replace(/\//g, '_');
+    const normTown = normalizeStreetName(town);
+    const normStreet = normalizeStreetName(street);
+
+    for (let i = repairPumpsRecords.length - 1; i >= 0; i--) {
+        const r = repairPumpsRecords[i];
+        if (r && (r.id === docId || (normalizeStreetName(r.settlementName) === normTown && normalizeStreetName(r.streetName) === normStreet))) {
+            repairPumpsRecords.splice(i, 1);
+        }
+    }
+
+    closeRepairModal();
+    renderPumpWarehouseTable();
+
+    if (typeof firebase !== 'undefined' && firebase.firestore) {
+        const db = firebase.firestore();
+        db.collection("repair_pumps").doc(docId).delete()
+            .then(() => console.log("✔ Deleted from repair_pumps:", docId))
+            .catch(e => console.error("Firestore delete error (repair_pumps):", e));
+
+        db.collection("repair_pumps")
+            .where("settlementName", "==", town)
+            .where("streetName", "==", street)
+            .get()
+            .then(snap => {
+                snap.forEach(doc => doc.ref.delete().catch(() => {}));
+            }).catch(() => {});
+    }
+}
+
+function switchPumpSubTab(mode) {
+    currentPumpSubTab = mode || 'operational';
+
+    const btnOp = document.getElementById('subTabPumpOperational');
+    const btnWh = document.getElementById('subTabPumpWarehouse');
+    const btnRep = document.getElementById('subTabPumpRepair');
+    const titleEl = document.getElementById('pumpHeaderTitle');
+
+    [btnOp, btnWh, btnRep].forEach(btn => {
+        if (btn) {
+            btn.classList.remove('active');
+            btn.removeAttribute('style');
+        }
+    });
+
+    if (currentPumpSubTab === 'operational' && btnOp) {
+        btnOp.classList.add('active');
+    } else if (currentPumpSubTab === 'warehouse' && btnWh) {
+        btnWh.classList.add('active');
+    } else if (currentPumpSubTab === 'repair' && btnRep) {
+        btnRep.classList.add('active');
+    }
+
+    if (titleEl) {
+        if (currentPumpSubTab === 'operational') {
+            titleEl.textContent = '⚙️ Szivattyú Nyilvántartás & Állapotok';
+        } else if (currentPumpSubTab === 'warehouse') {
+            titleEl.textContent = '📦 Szivattyú Raktár (Tartalék Szivattyúk)';
+        } else {
+            titleEl.textContent = '🔧 Javítandó Szivattyúk Nyilvántartása';
+        }
+    }
+
+    const vis1 = document.getElementById('pumpVisualContainer');
+    if (vis1) vis1.style.display = 'none';
+    const vis2 = document.getElementById('pumpWarehouseVisualContainer');
+    if (vis2) vis2.style.display = 'none';
+
+    updatePumpStatusDropdownUI();
+
+    currentPumpPage = 1;
+    currentPumpWarehousePage = 1;
+    renderActivePumpTabTable();
+    updateMonthlyProgressSummaryWeb();
+}
+
+function renderActivePumpTabTable() {
+    if (currentPumpSubTab === 'operational') {
+        renderPumpTable();
+    } else if (currentPumpSubTab === 'warehouse') {
+        currentWarehouseSubTab = 'stock';
+        renderPumpWarehouseTable();
+    } else {
+        currentWarehouseSubTab = 'repair';
+        renderPumpWarehouseTable();
+    }
+}
+
+function switchWarehouseSubTab(tab) {
+    if (tab === 'repair') {
+        switchPumpSubTab('repair');
+    } else {
+        switchPumpSubTab('warehouse');
+    }
+}
+
+function closeWarehouseModal() {
+    const modalEl = document.getElementById('warehouseModalOverlay');
+    if (modalEl) modalEl.style.display = 'none';
+    const visualContainer = document.getElementById('pumpWarehouseVisualContainer');
+    if (visualContainer) visualContainer.style.display = 'none';
+}
+
+function openWarehouseVisualView(town, street) {
+    currentWarehouseVisualTown = (town || '').replace(/_/g, ' ');
+    currentWarehouseVisualStreet = (street || '').replace(/_/g, ' ');
+
+    if (currentWarehouseSubTab === 'repair' || currentPumpSubTab === 'repair') {
+        openRepairModal(currentWarehouseVisualTown, currentWarehouseVisualStreet);
+        return;
+    }
+
+    const normTown = normalizeStreetName(town);
+    const normStreet = normalizeStreetName(street);
+
+    let record = (pumpWarehouseRecords || []).find(r =>
+        r &&
+        (normalizeStreetName(r.settlementName) === normTown || normalizeStreetName(r.settlementName) === normalizeStreetName(town)) &&
+        (normalizeStreetName(r.streetName) === normStreet || normalizeStreetName(r.streetName) === normalizeStreetName(street))
+    );
+
+    if (record && Array.isArray(record.pumps) && record.pumps.length > 0) {
+        currentWarehousePumps = record.pumps.map(p => {
+            const isActive = p.active !== undefined ? Boolean(p.active) : (Number(p.state) === 1);
+            return {
+                state: isActive ? 1 : 0,
+                active: isActive,
+                type: p.fajta || p.type || '',
+                fajta: p.fajta || p.type || '',
+                serial: p.gyariSzam || p.serial || '',
+                gyariSzam: p.gyariSzam || p.serial || '',
+                model: p.tipus || p.model || '',
+                tipus: p.tipus || p.model || '',
+                impeller: p.jarokerekSzam || p.impeller || '',
+                jarokerekSzam: p.jarokerekSzam || p.impeller || '',
+                owner: p.tulajdonos || p.owner || '',
+                tulajdonos: p.tulajdonos || p.owner || ''
+            };
+        });
+    } else {
+        currentWarehousePumps = [{
+            state: 0,
+            active: false,
+            type: '',
+            fajta: '',
+            serial: '',
+            gyariSzam: '',
+            model: '',
+            tipus: '',
+            impeller: '',
+            jarokerekSzam: '',
+            owner: '',
+            tulajdonos: ''
+        }];
+    }
+
+    const pNote = record ? (record.megjegyzes || record.note || '') : '';
+
+    let modalEl = document.getElementById('warehouseModalOverlay');
+    if (!modalEl) {
+        modalEl = document.createElement('div');
+        modalEl.id = 'warehouseModalOverlay';
+        modalEl.style.cssText = 'position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.7); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; z-index: 99999; padding: 16px; box-sizing: border-box;';
+        document.body.appendChild(modalEl);
+    }
+    modalEl.onclick = (e) => {
+        if (e.target === modalEl) closeWarehouseModal();
+    };
+
+    renderWarehouseCardDOM(pNote);
+
+    const visualContainer = document.getElementById('pumpWarehouseVisualContainer');
+    if (visualContainer && visualContainer.parentElement !== modalEl) {
+        modalEl.appendChild(visualContainer);
+    }
+
+    if (visualContainer) {
+        visualContainer.style.display = 'block';
+    }
+    modalEl.style.display = 'flex';
 }
 
 function cycleWarehouseCube(index) {
@@ -3341,8 +4001,93 @@ function executeTransferWarehousePump(targetPos) {
 
     let existingPumpRec = pumpRecords.find(r => r.id === targetDocId || (normalizeStreetName(r.settlementName) === targetNormTown && normalizeStreetName(r.streetName) === targetNormStreet));
 
-    const dateStr = new Date().toLocaleDateString('hu-HU', { year: 'numeric', month: '2-digit', day: '2-digit' }).replace(/\//g, '. ');
-    const nowTs = Date.now();
+    // Step 1 & 2: Read existing operational pump at targetPos and save it to repair_pumps before overwriting
+    let oldState = 0, oldType = '', oldSerial = '', oldModel = '', oldImpeller = '', oldOwner = '', oldNote = '';
+    if (existingPumpRec) {
+        oldNote = existingPumpRec.note || '';
+        if (targetPos === 1) {
+            oldState = existingPumpRec.pump1State || 0;
+            oldType = existingPumpRec.pump1Type || '';
+            oldSerial = existingPumpRec.pump1Serial || '';
+            oldModel = existingPumpRec.pump1Model || '';
+            oldImpeller = existingPumpRec.pump1Impeller || '';
+            oldOwner = existingPumpRec.pump1Owner || '';
+        } else {
+            oldState = existingPumpRec.pump2State || 0;
+            oldType = existingPumpRec.pump2Type || '';
+            oldSerial = existingPumpRec.pump2Serial || '';
+            oldModel = existingPumpRec.pump2Model || '';
+            oldImpeller = existingPumpRec.pump2Impeller || '';
+            oldOwner = existingPumpRec.pump2Owner || '';
+        }
+    }
+
+    const hasOldPump = oldState > 0 || oldType !== '' || oldSerial !== '' || oldModel !== '' || oldImpeller !== '' || oldOwner !== '';
+
+    if (hasOldPump) {
+        const repairDocId = `${targetTown}_${targetStreet}`.replace(/\s+/g, '_').replace(/\./g, '_').replace(/\//g, '_');
+        const nameToSave = getLoggedInAdminName();
+        const repairPayload = {
+            id: repairDocId,
+            settlementName: targetTown,
+            city: targetTown,
+            telepules: targetTown,
+            streetName: targetStreet,
+            street: targetStreet,
+            utca: targetStreet,
+            state: 1, // Javításra vár
+            status: "javitasra_var",
+            pumpType: oldType,
+            type: oldType,
+            fajta: oldType,
+            pumpSerial: oldSerial,
+            serial: oldSerial,
+            gyariSzam: oldSerial,
+            pumpModel: oldModel,
+            model: oldModel,
+            tipus: oldModel,
+            pumpImpeller: oldImpeller,
+            impeller: oldImpeller,
+            jarokerekSzam: oldImpeller,
+            pumpOwner: oldOwner,
+            owner: oldOwner,
+            tulajdonos: oldOwner,
+            note: oldNote || '',
+            megjegyzes: oldNote || '',
+            dateString: dateStr,
+            date: dateStr,
+            datum: dateStr,
+            userEmail: getLoggedInAdminEmail(),
+            timestamp: nowTs
+        };
+        if (nameToSave) {
+            repairPayload.userName = nameToSave;
+            repairPayload.recorderName = nameToSave;
+            repairPayload.recordedBy = nameToSave;
+            repairPayload.rogzito = nameToSave;
+        }
+
+        // Update local memory repairPumpsRecords IMMEDIATELY so it appears right away in UI
+        const existingRepairIdx = repairPumpsRecords.findIndex(r =>
+            r.id === repairDocId ||
+            (normalizeStreetName(r.settlementName) === normalizeStreetName(targetTown) &&
+             normalizeStreetName(r.streetName) === normalizeStreetName(targetStreet))
+        );
+        if (existingRepairIdx >= 0) {
+            repairPumpsRecords[existingRepairIdx] = { ...repairPumpsRecords[existingRepairIdx], ...repairPayload };
+        } else {
+            repairPumpsRecords.unshift(repairPayload);
+        }
+
+        if (typeof firebase !== 'undefined' && firebase.firestore) {
+            try {
+                const db = firebase.firestore();
+                db.collection("repair_pumps").doc(repairDocId).set(repairPayload, { merge: true }).catch(e => console.error("Repair pump save error:", e));
+            } catch (e) {
+                console.error("Error saving old pump to repair_pumps on web:", e);
+            }
+        }
+    }
 
     const transferType = wp.fajta || wp.type || '';
     const transferSerial = wp.gyariSzam || wp.serial || '';
@@ -3493,12 +4238,12 @@ function renderWarehouseCardDOM(pNote) {
         const chipText = Number(p.state) === 1 || Boolean(p.active) ? '● Van' : '● Nincs';
         const pOwnerVal = p.tulajdonos || p.owner || '';
 
-        const ownerOptionsHTML = ['<option value="">-- Válassz települést --</option>', ...allTownOptions.map(t => `<option value="${t}" ${t === pOwnerVal ? 'selected' : ''}>${t}</option>`)].join('');
+        const ownerOptionsHTML = ['<option value=""></option>', ...allTownOptions.map(t => `<option value="${t}" ${t === pOwnerVal ? 'selected' : ''}>${t}</option>`)].join('');
 
         cardsHTML += `
             <div class="warehouse-card-box" style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 14px; padding: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.04); text-align: center; position: relative;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                    <h4 style="font-size: 15px; font-weight: 600; color: #1e293b; margin: 0;">${idx + 1}. sz. Tartalék szivattyú</h4>
+                    <h4 class="wh-card-title" style="font-size: 15px; font-weight: 600; margin: 0;">${idx + 1}. sz. Tartalék szivattyú</h4>
                     ${currentWarehousePumps.length > 1 ? `<button onclick="removeWarehousePumpCard(${idx})" title="Törlés" style="background: #fee2e2; color: #dc2626; border: 1px solid #fca5a5; border-radius: 6px; padding: 2px 8px; font-size: 12px; font-weight: bold; cursor: pointer;">🗑 Törlés</button>` : ''}
                 </div>
                 <div onclick="cycleWarehouseCube(${idx})" title="Kattints a státusz váltásához (Van / Nincs)!" class="wh-status-chip ${chipClass}">
@@ -3523,7 +4268,7 @@ function renderWarehouseCardDOM(pNote) {
                 <div style="text-align: left; margin-bottom: 12px;">
                     <label class="pump-field-label">Tulajdonos</label>
                     <div style="position: relative;">
-                        <input type="text" id="webWhOwner_${idx}" value="${pOwnerVal}" list="townOwnerOptions" oninput="saveCurrentWarehousePump(false)" placeholder="-- Válassz vagy írj be települést --" style="width: 100%; padding: 10px 32px 10px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 14px; outline: none; box-sizing: border-box;">
+                        <input type="text" id="webWhOwner_${idx}" value="${pOwnerVal}" list="townOwnerOptions" oninput="saveCurrentWarehousePump(false)" placeholder="" style="width: 100%; padding: 10px 32px 10px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 14px; outline: none; box-sizing: border-box;">
                         ${pOwnerVal ? `<span onclick="clearWebInput('webWhOwner_${idx}')" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 14px; font-weight: bold; color: #94a3b8; cursor: pointer; user-select: none;" title="Mező törlése">✕</span>` : ''}
                     </div>
                 </div>
@@ -3538,7 +4283,7 @@ function renderWarehouseCardDOM(pNote) {
                     <h3 style="font-size: 20px; font-weight: bold; margin: 0; color: #ffffff;">${currentWarehouseVisualStreet}</h3>
                     <p style="font-size: 13px; color: #e0f7fa; margin-top: 2px;">${currentWarehouseVisualTown} • Szivattyú Raktár (Tartalék szivattyúk)</p>
                 </div>
-                <button onclick="try { saveCurrentWarehousePump(false); } finally { document.getElementById('pumpWarehouseVisualContainer').style.display='none'; }" style="background: rgba(255,255,255,0.2); border: none; color: white; padding: 6px 14px; border-radius: 20px; font-weight: bold; cursor: pointer; font-size: 13px;">✕ Bezárás</button>
+                <button onclick="closeWarehouseModal()" style="background: rgba(255,255,255,0.2); border: none; color: white; padding: 6px 14px; border-radius: 20px; font-weight: bold; cursor: pointer; font-size: 13px;">✕ Bezárás</button>
             </div>
 
             <div style="padding: 20px;">
@@ -3557,7 +4302,7 @@ function renderWarehouseCardDOM(pNote) {
 
                 <div class="pump-note-box" style="margin-top: 16px; border-radius: 14px; padding: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.04);">
                     <label class="pump-card-title" style="display: block; font-size: 13px; font-weight: bold; margin-bottom: 6px;">📝 Megjegyzés / Észrevételek</label>
-                    <textarea id="webWhPNote" oninput="saveCurrentWarehousePump(false)" placeholder="Írj megjegyzést a raktári szivattyúkról..." style="width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 14px; outline: none; box-sizing: border-box; resize: vertical; min-height: 60px;">${pNote || ''}</textarea>
+                    <textarea id="webWhPNote" oninput="saveCurrentWarehousePump(false)" placeholder="" style="width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 14px; outline: none; box-sizing: border-box; resize: vertical; min-height: 60px;">${pNote || ''}</textarea>
                 </div>
             </div>
         </div>
@@ -3565,14 +4310,42 @@ function renderWarehouseCardDOM(pNote) {
 }
 
 function renderPumpWarehouseTable() {
-    const tbody = document.getElementById('pumpWarehouseTableBody');
-    const plantFilter = document.getElementById('pumpWarehousePlantFilter') ? document.getElementById('pumpWarehousePlantFilter').value : 'ALL';
+    const tbody = document.getElementById('pumpTableBody') || document.getElementById('pumpWarehouseTableBody');
+    const plantFilterEl = document.getElementById('pumpPlantFilter') || document.getElementById('pumpWarehousePlantFilter');
+    const plantFilter = plantFilterEl ? plantFilterEl.value : 'ALL';
     const statusFilter = selectedPumpWarehouseStatusValue || 'ALL';
-    const searchQuery = document.getElementById('pumpWarehouseSearch') ? document.getElementById('pumpWarehouseSearch').value.trim().toLowerCase() : '';
-    const pageSizeVal = document.getElementById('pumpWarehousePageSize') ? document.getElementById('pumpWarehousePageSize').value : '25';
+    const searchEl = document.getElementById('pumpSearch') || document.getElementById('pumpWarehouseSearch');
+    const searchQuery = searchEl ? searchEl.value.trim().toLowerCase() : '';
+    const pageSizeEl = document.getElementById('pumpPageSize') || document.getElementById('pumpWarehousePageSize');
+    const pageSizeVal = pageSizeEl ? pageSizeEl.value : '25';
 
     if (!tbody) return;
     tbody.innerHTML = '';
+
+    const headerRow = document.getElementById('pumpTableHeaderRow') || document.getElementById('pumpWarehouseTableHeaderRow');
+    if (headerRow) {
+        if (currentWarehouseSubTab === 'repair') {
+            headerRow.innerHTML = `
+                <th style="width: 12%;">Frissítés Dátuma</th>
+                <th style="width: 12%;">Település</th>
+                <th style="width: 16%;">Utca</th>
+                <th style="width: 12%;">Állapot</th>
+                <th style="width: 23%;">Szivattyú Adatai</th>
+                <th style="width: 13%;">Megjegyzés</th>
+                <th style="width: 12%; white-space: nowrap;">Rögzítő Neve</th>
+            `;
+        } else {
+            headerRow.innerHTML = `
+                <th style="width: 12%;">Frissítés Dátuma</th>
+                <th style="width: 12%;">Település</th>
+                <th style="width: 16%;">Utca</th>
+                <th style="width: 10%;">Állapot</th>
+                <th style="width: 25%;">Raktári Szivattyúk</th>
+                <th style="width: 13%;">Megjegyzés</th>
+                <th style="width: 12%; white-space: nowrap;">Rögzítő Neve</th>
+            `;
+        }
+    }
 
     const townsToInclude = (plantFilter === 'ALL' ? Object.keys(streetMapData) : [plantFilter]);
 
@@ -3584,44 +4357,119 @@ function renderPumpWarehouseTable() {
             const normTown = normalizeStreetName(town);
             const normStreet = normalizeStreetName(street);
 
-            const record = pumpWarehouseRecords.find(r =>
-                normalizeStreetName(r.settlementName) === normTown &&
-                normalizeStreetName(r.streetName) === normStreet
-            );
+            if (currentWarehouseSubTab === 'repair') {
+                const record = repairPumpsRecords.find(r =>
+                    r &&
+                    (normalizeStreetName(r.settlementName) === normTown || normalizeStreetName(r.settlementName) === normalizeStreetName(town)) &&
+                    (normalizeStreetName(r.streetName) === normStreet || normalizeStreetName(r.streetName) === normalizeStreetName(street))
+                );
 
-            const pumps = record && Array.isArray(record.pumps) ? record.pumps : [];
-            const hasVan = pumps.some(p => Number(p.state) === 1);
-            const statusKey = hasVan ? 'VAN' : 'NINCS';
-            const statusBadge = hasVan
-                ? '<span style="background: #15803d; color: #ffffff; font-weight: 800; padding: 5px 12px; border-radius: 20px; font-size: 12px; display: inline-block; box-shadow: 0 2px 4px rgba(0,0,0,0.15);">● Van</span>'
-                : '<span style="background: #dc2626; color: #ffffff; font-weight: 800; padding: 5px 12px; border-radius: 20px; font-size: 12px; display: inline-block; box-shadow: 0 2px 4px rgba(0,0,0,0.15);">● Nincs</span>';
+                const repState = record ? Number(record.state !== undefined ? record.state : 0) : 0;
+                const hasRepairData = record && (
+                    (record.pumpType || record.type || record.fajta || '').trim() !== '' ||
+                    (record.pumpSerial || record.serial || record.gyariSzam || '').trim() !== '' ||
+                    (record.pumpModel || record.model || record.tipus || '').trim() !== '' ||
+                    (record.pumpImpeller || record.impeller || record.jarokerekSzam || '').trim() !== '' ||
+                    (record.pumpOwner || record.owner || record.tulajdonos || '').trim() !== '' ||
+                    (record.note || record.notes || record.megjegyzes || '').trim() !== '' ||
+                    repState === 1 || repState === 2
+                );
 
-            let pumpsSummary = '-';
-            if (pumps.length > 0) {
-                const activePumps = pumps.filter(p => p.type || p.serial || p.model || p.owner);
-                if (activePumps.length > 0) {
-                    pumpsSummary = activePumps.map((p, i) => {
-                        const parts = [p.type, p.model, p.serial, p.impeller ? `j.k: ${p.impeller}` : '', p.owner ? `tul: ${p.owner}` : ''].filter(Boolean).join(' | ');
-                        return `<div style="font-size: 14.5px; font-weight: 700;"><strong>${i + 1}.</strong> ${parts || 'Tartalék szivattyú'}</div>`;
-                    }).join('');
+                let statusKey = 'NINCS';
+                let statusBadge = '<span style="background: #dc2626; color: #ffffff; font-weight: 800; padding: 5px 12px; border-radius: 20px; font-size: 12px; display: inline-block; box-shadow: 0 2px 4px rgba(0,0,0,0.15);">● Nincs</span>';
+
+                if (hasRepairData) {
+                    if (repState === 2 || (record && record.status === 'javitas_bekuldve')) {
+                        statusKey = 'BEKULDVE';
+                        statusBadge = '<span style="background: #f59e0b; color: #0f172a; font-weight: 800; padding: 5px 12px; border-radius: 20px; font-size: 12px; display: inline-block; box-shadow: 0 2px 4px rgba(0,0,0,0.15);">● Javításra beküldve</span>';
+                    } else if (repState === 1 || (record && record.status === 'javitasra_var')) {
+                        statusKey = 'VARA';
+                        statusBadge = '<span style="background: #2e7d32; color: #ffffff; font-weight: 800; padding: 5px 12px; border-radius: 20px; font-size: 12px; display: inline-block; box-shadow: 0 2px 4px rgba(0,0,0,0.15);">● Javításra vár</span>';
+                    }
                 }
-            }
 
-            allRows.push({
-                town: town,
-                street: street,
-                statusKey: statusKey,
-                statusBadge: statusBadge,
-                pumpsSummary: pumpsSummary,
-                note: record ? (record.note || '-') : '-',
-                dateString: record ? (record.dateString || '-') : '-',
-                userName: record ? (record.userName || '-') : '-'
-            });
+                let pumpsSummary = '-';
+                if (hasRepairData) {
+                    const pType = record ? (record.pumpType || record.type || record.fajta || '') : '';
+                    const pSerial = record ? (record.pumpSerial || record.serial || record.gyariSzam || '') : '';
+                    const pModel = record ? (record.pumpModel || record.model || record.tipus || '') : '';
+                    const pImpeller = record ? (record.pumpImpeller || record.impeller || record.jarokerekSzam || '') : '';
+                    const pOwner = record ? (record.pumpOwner || record.owner || record.tulajdonos || '') : '';
+
+                    const parts = [
+                        pType,
+                        pSerial,
+                        pModel,
+                        pImpeller ? `j.k: ${pImpeller}` : '',
+                        pOwner ? `tul: ${pOwner}` : ''
+                    ].filter(Boolean).join(' | ');
+
+                    pumpsSummary = `<div style="font-size: 14.5px; font-weight: 700; white-space: nowrap;">${escapeHTML(parts || 'Javítandó szivattyú')}</div>`;
+                }
+
+                allRows.push({
+                    town: town,
+                    street: street,
+                    statusKey: statusKey,
+                    statusBadge: statusBadge,
+                    pumpsSummary: pumpsSummary,
+                    note: hasRepairData ? (record.note || record.notes || record.megjegyzes || '-') : '-',
+                    dateString: hasRepairData ? (record.dateString || record.date || record.datum || '-') : '-',
+                    userName: hasRepairData ? (record.userName || record.recorderName || record.recordedBy || record.user || record.rogzito || '-') : '-'
+                });
+            } else {
+                const record = pumpWarehouseRecords.find(r =>
+                    r &&
+                    (normalizeStreetName(r.settlementName) === normTown || normalizeStreetName(r.settlementName) === normalizeStreetName(town)) &&
+                    (normalizeStreetName(r.streetName) === normStreet || normalizeStreetName(r.streetName) === normalizeStreetName(street))
+                );
+
+                const pumps = record && Array.isArray(record.pumps) ? record.pumps : [];
+                const hasWarehouseData = record && (
+                    pumps.some(p => Number(p.state) === 1 || Boolean(p.active) || (p.type || p.fajta || '').trim() !== '' || (p.serial || p.gyariSzam || '').trim() !== '') ||
+                    (record.note || record.megjegyzes || '').trim() !== ''
+                );
+                const statusKey = hasWarehouseData ? 'VAN' : 'NINCS';
+                const statusBadge = hasWarehouseData
+                    ? '<span style="background: #15803d; color: #ffffff; font-weight: 800; padding: 5px 12px; border-radius: 20px; font-size: 12px; display: inline-block; box-shadow: 0 2px 4px rgba(0,0,0,0.15);">● Van</span>'
+                    : '<span style="background: #dc2626; color: #ffffff; font-weight: 800; padding: 5px 12px; border-radius: 20px; font-size: 12px; display: inline-block; box-shadow: 0 2px 4px rgba(0,0,0,0.15);">● Nincs</span>';
+
+                let pumpsSummary = '-';
+                if (pumps.length > 0) {
+                    const activePumps = pumps.filter(p => p.type || p.serial || p.model || p.owner);
+                    if (activePumps.length > 0) {
+                        pumpsSummary = activePumps.map((p, i) => {
+                            const parts = [p.type, p.model, p.serial, p.impeller ? `j.k: ${p.impeller}` : '', p.owner ? `tul: ${p.owner}` : ''].filter(Boolean).join(' | ');
+                            return `<div style="font-size: 14.5px; font-weight: 700;"><strong>${i + 1}.</strong> ${parts || 'Tartalék szivattyú'}</div>`;
+                        }).join('');
+                    }
+                }
+
+                allRows.push({
+                    town: town,
+                    street: street,
+                    statusKey: statusKey,
+                    statusBadge: statusBadge,
+                    pumpsSummary: pumpsSummary,
+                    note: record ? (record.note || '-') : '-',
+                    dateString: record ? (record.dateString || '-') : '-',
+                    userName: record ? (record.userName || record.recorderName || record.recordedBy || record.user || record.rogzito || '-') : '-'
+                });
+            }
         });
     });
 
-    if (statusFilter !== 'ALL') {
-        allRows = allRows.filter(r => r.statusKey === statusFilter);
+    if (statusFilter !== 'ALL' && statusFilter !== 'all') {
+        if (currentWarehouseSubTab === 'repair' || currentPumpSubTab === 'repair') {
+            allRows = allRows.filter(r => {
+                if (statusFilter === '0' || statusFilter === 'NINCS' || statusFilter === 'nincs') return r.statusKey === 'NINCS';
+                if (statusFilter === '1' || statusFilter === 'VARA' || statusFilter === 'javitasra_var') return r.statusKey === 'VARA';
+                if (statusFilter === '2' || statusFilter === 'BEKULDVE' || statusFilter === 'javitas_bekuldve') return r.statusKey === 'BEKULDVE';
+                return true;
+            });
+        } else {
+            allRows = allRows.filter(r => r.statusKey === statusFilter);
+        }
     }
 
     if (searchQuery) {
@@ -3635,6 +4483,14 @@ function renderPumpWarehouseTable() {
         );
     }
 
+    const isRepairTab = currentWarehouseSubTab === 'repair' || currentPumpSubTab === 'repair';
+    const emptyMsg = isRepairTab
+        ? 'Nincs a szűrésnek megfelelő javítandó szivattyú adat.'
+        : 'Nincs a szűrésnek megfelelő raktári szivattyú adat.';
+    const itemLabel = isRepairTab
+        ? 'javítandó helyszín'
+        : 'raktári helyszín';
+
     const totalCount = allRows.length;
     const { startIndex, endIndex, validPage } = buildPaginationControls(
         'pumpWarehousePaginationControls',
@@ -3646,7 +4502,7 @@ function renderPumpWarehouseTable() {
             currentPumpWarehousePage = newPage;
             renderPumpWarehouseTable();
         },
-        'raktári helyszín'
+        itemLabel
     );
     currentPumpWarehousePage = validPage;
 
@@ -3654,7 +4510,7 @@ function renderPumpWarehouseTable() {
 
     if (displayList.length === 0) {
         const row = document.createElement('tr');
-        row.innerHTML = `<td colspan="7" style="text-align: center; color: #64748b; padding: 24px; font-size: 14px;">Nincs a szűrésnek megfelelő raktári szivattyú adat.</td>`;
+        row.innerHTML = `<td colspan="7" style="text-align: center; color: #64748b; padding: 24px; font-size: 14px;">${emptyMsg}</td>`;
         tbody.appendChild(row);
         return;
     }
@@ -3837,33 +4693,25 @@ function isDummyStreetName(str) {
     return false;
 }
 
-function updateMonthlyProgressSummaryWeb() {
+function updateAllHeaderCounters() {
     try {
         ensureStreetMapDataIntegrity();
-        const towns = Object.keys(streetMapData);
+        const allTowns = Object.keys(streetMapData);
+        if (allTowns.length === 0) return;
+
+        // 1. Villanyórák (Meters)
+        const elecFilterEl = document.getElementById('plantFilter');
+        const elecPlantFilter = elecFilterEl ? elecFilterEl.value : 'ALL';
+        const elecTowns = (elecPlantFilter === 'ALL' || !elecPlantFilter) ? allTowns : [elecPlantFilter];
+
         let totalMeters = 0;
         let recordedMeters = 0;
-
-        let totalCleaning = 0;
-        let recordedCleaning = 0;
-        const nowMs = Date.now();
-        const ninetyDaysMs = 90 * 24 * 60 * 60 * 1000;
-
-        let totalPump = 0;
-        let recordedPump = 0;
-
-        let totalWarehouse = 0;
-        let recordedWarehouse = 0;
-
-        towns.forEach(town => {
+        elecTowns.forEach(town => {
             const streets = streetMapData[town] || [];
             const normTown = normalizeStreetName(town);
-
             streets.forEach(street => {
-                const normStreet = normalizeStreetName(street);
-
-                // 1. Villanyórák statisztika
                 totalMeters++;
+                const normStreet = normalizeStreetName(street);
                 const sameMeterReadings = (electricityReadings || []).filter(r =>
                     r &&
                     normalizeStreetName(r.settlementName) === normTown &&
@@ -3875,9 +4723,24 @@ function updateMonthlyProgressSummaryWeb() {
                 if (parsedDay !== null && parsedDay > 0) {
                     recordedMeters++;
                 }
+            });
+        });
 
-                // 2. Takarítás statisztika (90 nap)
+        // 2. Takarítás (Cleaning)
+        const cleanFilterEl = document.getElementById('cleaningPlantFilter');
+        const cleanPlantFilter = cleanFilterEl ? cleanFilterEl.value : 'ALL';
+        const cleanTowns = (cleanPlantFilter === 'ALL' || !cleanPlantFilter) ? allTowns : [cleanPlantFilter];
+
+        let totalCleaning = 0;
+        let recordedCleaning = 0;
+        const nowMs = Date.now();
+
+        cleanTowns.forEach(town => {
+            const streets = streetMapData[town] || [];
+            const normTown = normalizeStreetName(town);
+            streets.forEach(street => {
                 totalCleaning++;
+                const normStreet = normalizeStreetName(street);
                 const sameCleaningRecords = (cleaningRecords || []).filter(r =>
                     r &&
                     normalizeStreetName(r.settlementName) === normTown &&
@@ -3891,45 +4754,76 @@ function updateMonthlyProgressSummaryWeb() {
                         recordedCleaning++;
                     }
                 }
+            });
+        });
 
-                // 3. Szivattyú statisztika
+        // 3. Szivattyúk / Raktár / Javítandó (Pumps / Warehouse / Repair)
+        const pumpFilterEl = document.getElementById('pumpPlantFilter') || document.getElementById('pumpWarehousePlantFilter');
+        const pumpPlantFilter = pumpFilterEl ? pumpFilterEl.value : 'ALL';
+        const pumpTowns = (pumpPlantFilter === 'ALL' || !pumpPlantFilter) ? allTowns : [pumpPlantFilter];
+
+        let totalPump = 0;
+        let recordedPump = 0;
+        let totalWarehouse = 0;
+        let recordedWarehouse = 0;
+        let totalRepair = 0;
+        let recordedRepair = 0;
+
+        pumpTowns.forEach(town => {
+            const streets = streetMapData[town] || [];
+            const normTown = normalizeStreetName(town);
+            streets.forEach(street => {
+                const normStreet = normalizeStreetName(street);
+
+                // Szivattyúk
                 totalPump++;
                 const pumpRecord = (pumpRecords || []).find(r =>
                     r &&
                     normalizeStreetName(r.settlementName) === normTown &&
                     normalizeStreetName(r.streetName) === normStreet
                 );
-
                 if (pumpRecord && (
                     Number(pumpRecord.pump1State) > 0 || Number(pumpRecord.pump2State) > 0 ||
                     (pumpRecord.pump1Type || '').trim() !== '' || (pumpRecord.pump2Type || '').trim() !== '' ||
                     (pumpRecord.pump1Serial || '').trim() !== '' || (pumpRecord.pump2Serial || '').trim() !== '' ||
                     (pumpRecord.pump1Model || '').trim() !== '' || (pumpRecord.pump2Model || '').trim() !== '' ||
-                    (pumpRecord.pump1Impeller || '').trim() !== '' || (pumpRecord.pump2Impeller || '').trim() !== '' ||
-                    (pumpRecord.pump1Owner || '').trim() !== '' || (pumpRecord.pump2Owner || '').trim() !== '' ||
                     (pumpRecord.note || '').trim() !== ''
                 )) {
                     recordedPump++;
                 }
 
-                // 4. Raktár statisztika
+                // Raktár
                 totalWarehouse++;
                 const warehouseRecord = (pumpWarehouseRecords || []).find(r =>
                     r &&
                     normalizeStreetName(r.settlementName) === normTown &&
                     normalizeStreetName(r.streetName) === normStreet
                 );
-
-                if (warehouseRecord && (warehouseRecord.pumps || []).some(p =>
-                    Number(p.state) === 1 || (p.type || '').trim() !== '' || (p.serial || '').trim() !== '' ||
-                    (p.model || '').trim() !== '' || (p.impeller || '').trim() !== '' || (p.owner || '').trim() !== ''
-                ) || (warehouseRecord && (warehouseRecord.note || '').trim() !== '')) {
+                if (warehouseRecord && (
+                    (warehouseRecord.pumps || []).some(p =>
+                        Number(p.state) === 1 || Boolean(p.active) ||
+                        (p.type || p.fajta || '').trim() !== '' ||
+                        (p.serial || p.gyariSzam || '').trim() !== ''
+                    ) || (warehouseRecord.note || warehouseRecord.megjegyzes || '').trim() !== ''
+                )) {
                     recordedWarehouse++;
+                }
+
+                // Javítandó
+                totalRepair++;
+                const repairRecord = (repairPumpsRecords || []).find(r =>
+                    r &&
+                    (normalizeStreetName(r.settlementName) === normTown || normalizeStreetName(r.settlementName) === normalizeStreetName(town)) &&
+                    (normalizeStreetName(r.streetName) === normStreet || normalizeStreetName(r.streetName) === normalizeStreetName(street))
+                );
+                const repSt = repairRecord ? Number(repairRecord.state) : 0;
+                if (repairRecord && (repSt === 1 || repSt === 2 || repairRecord.status === 'javitasra_var' || repairRecord.status === 'javitas_bekuldve')) {
+                    recordedRepair++;
                 }
             });
         });
 
-        // 1. Villany frissítése
+        // 1. Villanyórák Header DOM Update
         const leolvasottEl = document.getElementById('leolvasott-count');
         const osszesEl = document.getElementById('osszes-count');
         const hatralevoContainer = document.getElementById('hatralevo-container');
@@ -3947,7 +4841,7 @@ function updateMonthlyProgressSummaryWeb() {
             if (progressBar) progressBar.style.width = `${progressPercent}%`;
         }
 
-        // 2. Takarítás frissítése
+        // 2. Takarítás Header DOM Update
         const leolvasottElCleaning = document.getElementById('leolvasott-count-cleaning');
         const osszesElCleaning = document.getElementById('osszes-count-cleaning');
         const hatralevoContainerCleaning = document.getElementById('hatralevo-container-cleaning');
@@ -3965,17 +4859,42 @@ function updateMonthlyProgressSummaryWeb() {
             if (progressBarCleaning) progressBarCleaning.style.width = `${progressPercentCleaning}%`;
         }
 
-        // 3. Szivattyú frissítése
+        // 3. Szivattyúk / Raktár / Javítandó Header DOM Update
         const leolvasottElPump = document.getElementById('leolvasott-count-pump');
         const osszesElPump = document.getElementById('osszes-count-pump');
         const hatralevoContainerPump = document.getElementById('hatralevo-container-pump');
         const progressBarPump = document.getElementById('haviProgressBar-pump');
         if (leolvasottElPump && osszesElPump && hatralevoContainerPump) {
-            const remainingPump = Math.max(0, totalPump - recordedPump);
-            const progressPercentPump = totalPump > 0 ? Math.min(100, Math.round((recordedPump / totalPump) * 100)) : 0;
-            leolvasottElPump.textContent = recordedPump;
-            osszesElPump.textContent = totalPump;
-            if (remainingPump === 0 && totalPump > 0) {
+            let activeRecorded = recordedPump;
+            let activeTotal = totalPump;
+            let labelText = "⚙️ Rögzített";
+
+            if (currentPumpSubTab === 'warehouse') {
+                activeRecorded = recordedWarehouse;
+                activeTotal = totalWarehouse;
+                labelText = "📦 Raktáron lévő";
+            } else if (currentPumpSubTab === 'repair') {
+                activeRecorded = recordedRepair;
+                activeTotal = totalRepair;
+                labelText = "🔧 Javítás alatt";
+            } else {
+                activeRecorded = recordedPump;
+                activeTotal = totalPump;
+                labelText = "⚙️ Rögzített üzemelő";
+            }
+
+            const remainingPump = Math.max(0, activeTotal - activeRecorded);
+            const progressPercentPump = activeTotal > 0 ? Math.min(100, Math.round((activeRecorded / activeTotal) * 100)) : 0;
+
+            leolvasottElPump.textContent = activeRecorded;
+            osszesElPump.textContent = activeTotal;
+
+            const mainTextEl = document.querySelector('#havi-osszesito-pump .havi-main-text');
+            if (mainTextEl) {
+                mainTextEl.innerHTML = `${labelText}: <span id="leolvasott-count-pump" class="count-highlight">${activeRecorded}</span> / <span id="osszes-count-pump" class="count-total">${activeTotal}</span>`;
+            }
+
+            if (remainingPump === 0 && activeTotal > 0) {
                 hatralevoContainerPump.innerHTML = '<span style="background: #15803d; color: #ffffff; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: bold;">Kész!</span>';
             } else {
                 hatralevoContainerPump.innerHTML = `Még <span id="hatralevo-count-pump" class="count-remaining" style="font-weight: 800;">${remainingPump}</span> db`;
@@ -3983,7 +4902,7 @@ function updateMonthlyProgressSummaryWeb() {
             if (progressBarPump) progressBarPump.style.width = `${progressPercentPump}%`;
         }
 
-        // 4. Raktár frissítése
+        // 4. Legacy Warehouse Header DOM Update
         const leolvasottElWarehouse = document.getElementById('leolvasott-count-warehouse');
         const osszesElWarehouse = document.getElementById('osszes-count-warehouse');
         const hatralevoContainerWarehouse = document.getElementById('hatralevo-container-warehouse');
@@ -4000,10 +4919,13 @@ function updateMonthlyProgressSummaryWeb() {
             }
             if (progressBarWarehouse) progressBarWarehouse.style.width = `${progressPercentWarehouse}%`;
         }
-
-    } catch (err) {
-        console.warn("Hiba updateMonthlyProgressSummaryWeb számításakor:", err);
+    } catch (e) {
+        console.warn("updateAllHeaderCounters error:", e);
     }
+}
+
+function updateMonthlyProgressSummaryWeb() {
+    updateAllHeaderCounters();
 }
 
 function renderTable() {

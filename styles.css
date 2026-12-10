@@ -11,6 +11,115 @@ body {
     padding: 16px 24px;
 }
 
+.sub-tab-btn {
+    background: #ffffff;
+    color: #1b5e20;
+    border: 2px solid #1b5e20;
+    height: 42px;
+    box-sizing: border-box;
+    padding: 0 20px;
+    border-radius: 50px;
+    font-family: inherit;
+    font-size: 14.5px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.2s ease-in-out;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    white-space: nowrap;
+    flex: 1;
+    min-width: 130px;
+}
+.sub-tab-btn:hover:not(.active) {
+    background: #f1f8e9;
+    border-color: #2e7d32;
+    color: #1b5e20;
+}
+.sub-tab-btn.active {
+    background: linear-gradient(135deg, #1b5e20, #2e7d32) !important;
+    color: #ffffff !important;
+    border-color: #1b5e20 !important;
+    box-shadow: 0 4px 12px rgba(27,94,32,0.35) !important;
+}
+
+body.dark-theme .sub-tab-btn {
+    background: #080d19 !important;
+    color: #80deea !important;
+    border-color: #0077b6 !important;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.3) !important;
+}
+
+body.dark-theme .sub-tab-btn:hover:not(.active) {
+    background: #101929 !important;
+    border-color: #38bdf8 !important;
+    color: #ffffff !important;
+}
+
+body.dark-theme .sub-tab-btn.active {
+    background: linear-gradient(135deg, #0077b6, #0284c7) !important;
+    color: #ffffff !important;
+    border-color: #0284c7 !important;
+    box-shadow: 0 4px 14px rgba(2, 132, 199, 0.45) !important;
+}
+
+.modal-inner-card {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+}
+
+.modal-inner-card label {
+    color: #0284c7;
+}
+
+.modal-delete-btn {
+    width: 100%;
+    background: #fee2e2;
+    color: #dc2626;
+    border: 1px solid #fca5a5;
+    border-radius: 12px;
+    padding: 11px;
+    font-weight: bold;
+    font-size: 13.5px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.modal-delete-btn:hover {
+    background: #fca5a5;
+    color: #991b1b;
+}
+
+body.dark-theme .modal-inner-card {
+    background: #0f172a !important;
+    border: 1px solid rgba(56, 189, 248, 0.25) !important;
+}
+
+body.dark-theme .modal-inner-card label {
+    color: #38bdf8 !important;
+}
+
+body.dark-theme .modal-inner-card input[type="text"],
+body.dark-theme .modal-inner-card select,
+body.dark-theme .modal-inner-card textarea {
+    background: #020617 !important;
+    color: #f8fafc !important;
+    border: 1px solid #1e293b !important;
+}
+
+body.dark-theme .modal-delete-btn {
+    background: rgba(127, 29, 29, 0.35) !important;
+    color: #fca5a5 !important;
+    border: 1px solid rgba(239, 68, 68, 0.5) !important;
+}
+
+body.dark-theme .modal-delete-btn:hover {
+    background: rgba(185, 28, 28, 0.5) !important;
+    color: #ffffff !important;
+}
+
 /* Light Mode Focused Inputs Styling */
 body:not(.dark-theme) input:focus,
 body:not(.dark-theme) select:focus,
@@ -1265,10 +1374,17 @@ body.dark-theme .pump-field-label {
     color: #ffffff !important;
 }
 
-/* Dark Theme Overrides for Visual Modal Cards */
+/* Container Overrides for Visual Modal Containers */
+#pumpVisualContainer,
+#pumpWarehouseVisualContainer,
+#pumpWarehouseVisualContainerLegacy,
 body.dark-theme #pumpVisualContainer,
 body.dark-theme #pumpWarehouseVisualContainer {
+    border: none !important;
+    outline: none !important;
     background: transparent !important;
+    box-shadow: none !important;
+    padding: 0 !important;
 }
 
 body.dark-theme .visual-modal-card {
