@@ -1831,6 +1831,10 @@ function saveCurrentVisualPump(shouldReRender = false) {
     }
 
     const docId = `${currentVisualTown}_${currentVisualStreet.replace(/ /g, "_")}`;
+    const altDocId = `${currentVisualTown}_${currentVisualStreet}`.replace(/\s+/g, '_').replace(/\./g, '_').replace(/\//g, '_');
+    const normTown = normalizeStreetName(currentVisualTown);
+    const normStreet = normalizeStreetName(currentVisualStreet);
+
     const hasData = (
         currentP1State > 0 || (p1Type && p1Type !== 'Nincs') || p1Serial || p1Model || p1Impeller || p1Owner ||
         currentP2State > 0 || (p2Type && p2Type !== 'Nincs') || p2Serial || p2Model || p2Impeller || p2Owner ||
@@ -1838,20 +1842,36 @@ function saveCurrentVisualPump(shouldReRender = false) {
     );
 
     if (!hasData) {
-        if (typeof firebase !== 'undefined') {
-            firebase.firestore().collection("pump_records").doc(docId).delete().catch(() => {});
+        if (typeof firebase !== 'undefined' && firebase.firestore) {
+            const db = firebase.firestore();
+            db.collection("pump_records").doc(docId).delete().catch(() => {});
+            if (altDocId !== docId) {
+                db.collection("pump_records").doc(altDocId).delete().catch(() => {});
+            }
+            db.collection("pump_records").where("settlementName", "==", currentVisualTown).get().then(snap => {
+                snap.forEach(d => {
+                    const st = d.data().streetName || d.data().utca || '';
+                    if (normalizeStreetName(st) === normStreet) d.ref.delete().catch(() => {});
+                });
+            }).catch(() => {});
         }
-        const existingIdx = pumpRecords.findIndex(r => r.id === docId);
+        const existingIdx = pumpRecords.findIndex(r => r.id === docId || r.id === altDocId || (normalizeStreetName(r.settlementName) === normTown && normalizeStreetName(r.streetName) === normStreet));
         if (existingIdx >= 0) pumpRecords.splice(existingIdx, 1);
         renderPumpTable();
+        updateAllHeaderCounters();
         return;
     }
 
     const dateStr = getTodayDateString();
 
     const payload = {
+        id: docId,
         settlementName: currentVisualTown,
+        city: currentVisualTown,
+        telepules: currentVisualTown,
         streetName: currentVisualStreet,
+        street: currentVisualStreet,
+        utca: currentVisualStreet,
         pump1State: currentP1State,
         pump1Type: p1Type,
         pump1Serial: p1Serial,
@@ -1881,13 +1901,14 @@ function saveCurrentVisualPump(shouldReRender = false) {
         payload.rogzito = nameToSave;
     }
 
-    const existingIdx = pumpRecords.findIndex(r => r.id === docId || (normalizeStreetName(r.settlementName) === normalizeStreetName(currentVisualTown) && normalizeStreetName(r.streetName) === normalizeStreetName(currentVisualStreet)));
+    const existingIdx = pumpRecords.findIndex(r => r.id === docId || r.id === altDocId || (normalizeStreetName(r.settlementName) === normTown && normalizeStreetName(r.streetName) === normStreet));
     if (existingIdx >= 0) {
         pumpRecords[existingIdx] = { ...pumpRecords[existingIdx], ...payload, dateString: dateStr, id: docId };
     } else {
         pumpRecords.unshift({ id: docId, dateString: dateStr, ...payload });
     }
     renderPumpTable();
+    updateAllHeaderCounters();
 
     if (webSaveTimeout) clearTimeout(webSaveTimeout);
     webSaveTimeout = setTimeout(() => {
@@ -1895,8 +1916,13 @@ function saveCurrentVisualPump(shouldReRender = false) {
             try {
                 const db = firebase.firestore();
                 db.collection("pump_records").doc(docId).set(payload, { merge: true })
-                    .then(() => console.log("Sikeresen mentve a weboldalról Firestore-ba:", docId))
-                    .catch(e => console.error("Firestore mentési hiba weboldalról:", e));
+                    .then(() => {
+                        console.log("✔ Saved pump record from web to Firestore:", docId);
+                        if (altDocId !== docId) {
+                            db.collection("pump_records").doc(altDocId).delete().catch(() => {});
+                        }
+                    })
+                    .catch(e => console.error("✖ Firestore save error from web:", e));
             } catch (e) {
                 console.error("Firebase update error:", e);
             }
@@ -3444,16 +3470,28 @@ function saveCurrentRepairPump(town, street, shouldReRender = false) {
 
     const normTown = normalizeStreetName(town);
     const normStreet = normalizeStreetName(street);
-    const docId = `${town}_${street.replace(/\s+/g, '_')}`.replace(/\./g, '_').replace(/\//g, '_');
+    const docId = `${town}_${street.replace(/ /g, "_")}`;
+    const altDocId = `${town}_${street}`.replace(/\s+/g, '_').replace(/\./g, '_').replace(/\//g, '_');
     const hasData = pType || pSerial || pModel || pImpeller || pOwner || pNote;
 
     if (!hasData && stState === 0) {
         if (typeof firebase !== 'undefined' && firebase.firestore) {
-            firebase.firestore().collection("repair_pumps").doc(docId).delete().catch(() => {});
+            const db = firebase.firestore();
+            db.collection("repair_pumps").doc(docId).delete().catch(() => {});
+            if (altDocId !== docId) {
+                db.collection("repair_pumps").doc(altDocId).delete().catch(() => {});
+            }
+            db.collection("repair_pumps").where("settlementName", "==", town).get().then(snap => {
+                snap.forEach(d => {
+                    const st = d.data().streetName || d.data().utca || '';
+                    if (normalizeStreetName(st) === normStreet) d.ref.delete().catch(() => {});
+                });
+            }).catch(() => {});
         }
-        const existingIdx = repairPumpsRecords.findIndex(r => r.id === docId || (normalizeStreetName(r.settlementName) === normTown && normalizeStreetName(r.streetName) === normStreet));
+        const existingIdx = repairPumpsRecords.findIndex(r => r.id === docId || r.id === altDocId || (normalizeStreetName(r.settlementName) === normTown && normalizeStreetName(r.streetName) === normStreet));
         if (existingIdx >= 0) repairPumpsRecords.splice(existingIdx, 1);
         renderPumpWarehouseTable();
+        updateAllHeaderCounters();
         return;
     }
 
@@ -3503,7 +3541,7 @@ function saveCurrentRepairPump(town, street, shouldReRender = false) {
         payload.rogzito = nameToSave;
     }
 
-    const existingIdx = repairPumpsRecords.findIndex(r => r.id === docId || (normalizeStreetName(r.settlementName) === normTown && normalizeStreetName(r.streetName) === normStreet));
+    const existingIdx = repairPumpsRecords.findIndex(r => r.id === docId || r.id === altDocId || (normalizeStreetName(r.settlementName) === normTown && normalizeStreetName(r.streetName) === normStreet));
     if (existingIdx >= 0) {
         repairPumpsRecords[existingIdx] = { ...repairPumpsRecords[existingIdx], ...payload, id: docId };
     } else {
@@ -3511,12 +3549,19 @@ function saveCurrentRepairPump(town, street, shouldReRender = false) {
     }
 
     renderPumpWarehouseTable();
+    updateAllHeaderCounters();
 
     if (repairAutoSaveTimeout) clearTimeout(repairAutoSaveTimeout);
     repairAutoSaveTimeout = setTimeout(() => {
         if (typeof firebase !== 'undefined' && firebase.firestore) {
-            firebase.firestore().collection("repair_pumps").doc(docId).set(payload, { merge: true })
-                .then(() => console.log("✔ Debounced auto-saved to repair_pumps:", docId, stState))
+            const db = firebase.firestore();
+            db.collection("repair_pumps").doc(docId).set(payload, { merge: true })
+                .then(() => {
+                    console.log("✔ Debounced auto-saved to repair_pumps:", docId, stState);
+                    if (altDocId !== docId) {
+                        db.collection("repair_pumps").doc(altDocId).delete().catch(() => {});
+                    }
+                })
                 .catch(e => console.error("Error saving repair pump:", e));
         }
     }, 400);
@@ -3528,19 +3573,21 @@ function deleteRepairModalData(town, street) {
         repairAutoSaveTimeout = null;
     }
 
-    const docId = `${town}_${street.replace(/\s+/g, '_')}`.replace(/\./g, '_').replace(/\//g, '_');
+    const docId = `${town}_${street.replace(/ /g, "_")}`;
+    const altDocId = `${town}_${street}`.replace(/\s+/g, '_').replace(/\./g, '_').replace(/\//g, '_');
     const normTown = normalizeStreetName(town);
     const normStreet = normalizeStreetName(street);
 
     for (let i = repairPumpsRecords.length - 1; i >= 0; i--) {
         const r = repairPumpsRecords[i];
-        if (r && (r.id === docId || (normalizeStreetName(r.settlementName) === normTown && normalizeStreetName(r.streetName) === normStreet))) {
+        if (r && (r.id === docId || r.id === altDocId || (normalizeStreetName(r.settlementName) === normTown && normalizeStreetName(r.streetName) === normStreet))) {
             repairPumpsRecords.splice(i, 1);
         }
     }
 
     closeRepairModal();
     renderPumpWarehouseTable();
+    updateAllHeaderCounters();
 
     if (typeof firebase !== 'undefined' && firebase.firestore) {
         const db = firebase.firestore();
@@ -3548,12 +3595,20 @@ function deleteRepairModalData(town, street) {
             .then(() => console.log("✔ Deleted from repair_pumps:", docId))
             .catch(e => console.error("Firestore delete error (repair_pumps):", e));
 
+        if (altDocId !== docId) {
+            db.collection("repair_pumps").doc(altDocId).delete().catch(() => {});
+        }
+
         db.collection("repair_pumps")
             .where("settlementName", "==", town)
-            .where("streetName", "==", street)
             .get()
             .then(snap => {
-                snap.forEach(doc => doc.ref.delete().catch(() => {}));
+                snap.forEach(doc => {
+                    const st = doc.data().streetName || doc.data().utca || '';
+                    if (normalizeStreetName(st) === normStreet) {
+                        doc.ref.delete().catch(() => {});
+                    }
+                });
             }).catch(() => {});
     }
 }
@@ -3876,15 +3931,18 @@ function promptTransferWarehousePump(pumpIdx) {
     });
 
     if (filledIndices.length === 0) {
-        alert("Nincs rögzített tartalék szivattyú adat az átvitelhez!");
-        return;
+        if (currentWarehousePumps && currentWarehousePumps.length > 0) {
+            filledIndices.push(0);
+        } else {
+            alert("Nincs rögzített tartalék szivattyú adat az átvitelhez!");
+            return;
+        }
     }
 
     if (pumpIdx === undefined || pumpIdx === null) {
         pumpIdx = filledIndices[0];
     } else if (!filledIndices.includes(pumpIdx)) {
-        alert("Nincs rögzített tartalék szivattyú adat az átvitelhez!");
-        return;
+        pumpIdx = filledIndices[0];
     }
 
     currentTransferPumpIdx = pumpIdx;
@@ -3973,255 +4031,352 @@ function closeTransferPumpModal() {
 }
 
 function executeTransferWarehousePump(targetPos) {
-    if (currentTransferPumpIdx === null || currentTransferPumpIdx === undefined) return;
-    const pumpIdx = currentTransferPumpIdx;
-    const wp = currentWarehousePumps[pumpIdx];
-    if (!wp) return;
-
-    if (webWarehouseSaveTimeout) {
-        clearTimeout(webWarehouseSaveTimeout);
-        webWarehouseSaveTimeout = null;
-    }
-
-    const targetTownEl = document.getElementById('transferTargetTown');
-    const targetStreetEl = document.getElementById('transferTargetStreet');
-    const targetTown = targetTownEl ? targetTownEl.value : currentWarehouseVisualTown;
-    const targetStreet = targetStreetEl ? targetStreetEl.value : currentWarehouseVisualStreet;
-
-    const pNoteEl = document.getElementById('webWhPNote');
-    const pNote = pNoteEl ? pNoteEl.value : '';
-
-    const sourceDocId = `${currentWarehouseVisualTown}_${currentWarehouseVisualStreet}`.replace(/\s+/g, '_').replace(/\./g, '_').replace(/\//g, '_');
-    const targetDocId = `${targetTown}_${targetStreet}`.replace(/\s+/g, '_').replace(/\./g, '_').replace(/\//g, '_');
-
-    const sourceNormTown = normalizeStreetName(currentWarehouseVisualTown);
-    const sourceNormStreet = normalizeStreetName(currentWarehouseVisualStreet);
-    const targetNormTown = normalizeStreetName(targetTown);
-    const targetNormStreet = normalizeStreetName(targetStreet);
-
-    let existingPumpRec = pumpRecords.find(r => r.id === targetDocId || (normalizeStreetName(r.settlementName) === targetNormTown && normalizeStreetName(r.streetName) === targetNormStreet));
-
-    // Step 1 & 2: Read existing operational pump at targetPos and save it to repair_pumps before overwriting
-    let oldState = 0, oldType = '', oldSerial = '', oldModel = '', oldImpeller = '', oldOwner = '', oldNote = '';
-    if (existingPumpRec) {
-        oldNote = existingPumpRec.note || '';
-        if (targetPos === 1) {
-            oldState = existingPumpRec.pump1State || 0;
-            oldType = existingPumpRec.pump1Type || '';
-            oldSerial = existingPumpRec.pump1Serial || '';
-            oldModel = existingPumpRec.pump1Model || '';
-            oldImpeller = existingPumpRec.pump1Impeller || '';
-            oldOwner = existingPumpRec.pump1Owner || '';
-        } else {
-            oldState = existingPumpRec.pump2State || 0;
-            oldType = existingPumpRec.pump2Type || '';
-            oldSerial = existingPumpRec.pump2Serial || '';
-            oldModel = existingPumpRec.pump2Model || '';
-            oldImpeller = existingPumpRec.pump2Impeller || '';
-            oldOwner = existingPumpRec.pump2Owner || '';
+    try {
+        if (currentTransferPumpIdx === null || currentTransferPumpIdx === undefined) {
+            console.warn("Transfer error: currentTransferPumpIdx is null or undefined");
+            alert("Kérjük válaszd ki a beépítendő szivattyút!");
+            return;
         }
-    }
+        const pumpIdx = currentTransferPumpIdx;
+        const wp = currentWarehousePumps[pumpIdx];
+        if (!wp) {
+            console.warn("Transfer error: No warehouse pump found at index", pumpIdx);
+            alert("Nem található a kiválasztott raktári szivattyú!");
+            return;
+        }
 
-    const hasOldPump = oldState > 0 || oldType !== '' || oldSerial !== '' || oldModel !== '' || oldImpeller !== '' || oldOwner !== '';
+        if (webWarehouseSaveTimeout) {
+            clearTimeout(webWarehouseSaveTimeout);
+            webWarehouseSaveTimeout = null;
+        }
 
-    if (hasOldPump) {
-        const repairDocId = `${targetTown}_${targetStreet}`.replace(/\s+/g, '_').replace(/\./g, '_').replace(/\//g, '_');
-        const nameToSave = getLoggedInAdminName();
-        const repairPayload = {
-            id: repairDocId,
+        const dateStr = new Date().toLocaleDateString('hu-HU', { year: 'numeric', month: '2-digit', day: '2-digit' }).replace(/\//g, '. ');
+        const nowTs = Date.now();
+
+        const targetTownEl = document.getElementById('transferTargetTown');
+        const targetStreetEl = document.getElementById('transferTargetStreet');
+        const targetTown = targetTownEl && targetTownEl.value ? targetTownEl.value : currentWarehouseVisualTown;
+        const targetStreet = targetStreetEl && targetStreetEl.value ? targetStreetEl.value : currentWarehouseVisualStreet;
+
+        if (!targetTown || !targetStreet) {
+            alert("Kérjük válaszd ki a cél települést és utcát!");
+            return;
+        }
+
+        const pNoteEl = document.getElementById('webWhPNote');
+        const pNote = pNoteEl ? pNoteEl.value : '';
+
+        const sourceDocId = `${currentWarehouseVisualTown}_${currentWarehouseVisualStreet.replace(/ /g, "_")}`;
+        const altSourceDocId = `${currentWarehouseVisualTown}_${currentWarehouseVisualStreet}`.replace(/\s+/g, '_').replace(/\./g, '_').replace(/\//g, '_');
+        const targetDocId = `${targetTown}_${targetStreet.replace(/ /g, "_")}`;
+        const altTargetDocId = `${targetTown}_${targetStreet}`.replace(/\s+/g, '_').replace(/\./g, '_').replace(/\//g, '_');
+
+        const sourceNormTown = normalizeStreetName(currentWarehouseVisualTown);
+        const sourceNormStreet = normalizeStreetName(currentWarehouseVisualStreet);
+        const targetNormTown = normalizeStreetName(targetTown);
+        const targetNormStreet = normalizeStreetName(targetStreet);
+
+        let existingPumpRec = pumpRecords.find(r => r.id === targetDocId || (normalizeStreetName(r.settlementName) === targetNormTown && normalizeStreetName(r.streetName) === targetNormStreet));
+
+        // Step 1 & 2: Read existing operational pump at targetPos and save it to repair_pumps before overwriting
+        let oldState = 0, oldType = '', oldSerial = '', oldModel = '', oldImpeller = '', oldOwner = '', oldNote = '';
+        if (existingPumpRec) {
+            oldNote = existingPumpRec.note || '';
+            if (targetPos === 1) {
+                oldState = existingPumpRec.pump1State || 0;
+                oldType = existingPumpRec.pump1Type || '';
+                oldSerial = existingPumpRec.pump1Serial || '';
+                oldModel = existingPumpRec.pump1Model || '';
+                oldImpeller = existingPumpRec.pump1Impeller || '';
+                oldOwner = existingPumpRec.pump1Owner || '';
+            } else {
+                oldState = existingPumpRec.pump2State || 0;
+                oldType = existingPumpRec.pump2Type || '';
+                oldSerial = existingPumpRec.pump2Serial || '';
+                oldModel = existingPumpRec.pump2Model || '';
+                oldImpeller = existingPumpRec.pump2Impeller || '';
+                oldOwner = existingPumpRec.pump2Owner || '';
+            }
+        }
+
+        const hasOldPump = oldState > 0 || oldType !== '' || oldSerial !== '' || oldModel !== '' || oldImpeller !== '' || oldOwner !== '';
+
+        if (hasOldPump) {
+            const repairDocId = `${targetTown}_${targetStreet.replace(/ /g, "_")}`;
+            const altRepairDocId = `${targetTown}_${targetStreet}`.replace(/\s+/g, '_').replace(/\./g, '_').replace(/\//g, '_');
+            const nameToSave = getLoggedInAdminName();
+            const repairPayload = {
+                id: repairDocId,
+                settlementName: targetTown,
+                city: targetTown,
+                telepules: targetTown,
+                streetName: targetStreet,
+                street: targetStreet,
+                utca: targetStreet,
+                state: 1, // Javításra vár
+                status: "javitasra_var",
+                pumpType: oldType,
+                type: oldType,
+                fajta: oldType,
+                pumpSerial: oldSerial,
+                serial: oldSerial,
+                gyariSzam: oldSerial,
+                pumpModel: oldModel,
+                model: oldModel,
+                tipus: oldModel,
+                pumpImpeller: oldImpeller,
+                impeller: oldImpeller,
+                jarokerekSzam: oldImpeller,
+                pumpOwner: oldOwner,
+                owner: oldOwner,
+                tulajdonos: oldOwner,
+                note: oldNote || '',
+                megjegyzes: oldNote || '',
+                dateString: dateStr,
+                date: dateStr,
+                datum: dateStr,
+                userEmail: getLoggedInAdminEmail(),
+                timestamp: nowTs
+            };
+            if (nameToSave) {
+                repairPayload.userName = nameToSave;
+                repairPayload.recorderName = nameToSave;
+                repairPayload.recordedBy = nameToSave;
+                repairPayload.rogzito = nameToSave;
+            }
+
+            // Update local memory repairPumpsRecords IMMEDIATELY so it appears right away in UI
+            const existingRepairIdx = repairPumpsRecords.findIndex(r =>
+                r.id === repairDocId || r.id === altRepairDocId ||
+                (normalizeStreetName(r.settlementName) === normalizeStreetName(targetTown) &&
+                 normalizeStreetName(r.streetName) === normalizeStreetName(targetStreet))
+            );
+            if (existingRepairIdx >= 0) {
+                repairPumpsRecords[existingRepairIdx] = { ...repairPumpsRecords[existingRepairIdx], ...repairPayload, id: repairDocId };
+            } else {
+                repairPumpsRecords.unshift(repairPayload);
+            }
+
+            if (typeof firebase !== 'undefined' && firebase.firestore) {
+                try {
+                    const db = firebase.firestore();
+                    db.collection("repair_pumps").doc(repairDocId).set(repairPayload, { merge: true })
+                        .then(() => {
+                            if (altRepairDocId !== repairDocId) {
+                                db.collection("repair_pumps").doc(altRepairDocId).delete().catch(() => {});
+                            }
+                        })
+                        .catch(e => console.error("Repair pump save error:", e));
+                } catch (e) {
+                    console.error("Error saving old pump to repair_pumps on web:", e);
+                }
+            }
+        }
+
+        const transferType = wp.fajta || wp.type || '';
+        const transferSerial = wp.gyariSzam || wp.serial || '';
+        const transferModel = wp.tipus || wp.model || '';
+        const transferImpeller = wp.jarokerekSzam || wp.impeller || '';
+        const transferOwner = wp.tulajdonos || wp.owner || '';
+
+        const pumpPayload = {
             settlementName: targetTown,
-            city: targetTown,
-            telepules: targetTown,
             streetName: targetStreet,
-            street: targetStreet,
+            telepules: targetTown,
             utca: targetStreet,
-            state: 1, // Javításra vár
-            status: "javitasra_var",
-            pumpType: oldType,
-            type: oldType,
-            fajta: oldType,
-            pumpSerial: oldSerial,
-            serial: oldSerial,
-            gyariSzam: oldSerial,
-            pumpModel: oldModel,
-            model: oldModel,
-            tipus: oldModel,
-            pumpImpeller: oldImpeller,
-            impeller: oldImpeller,
-            jarokerekSzam: oldImpeller,
-            pumpOwner: oldOwner,
-            owner: oldOwner,
-            tulajdonos: oldOwner,
-            note: oldNote || '',
-            megjegyzes: oldNote || '',
-            dateString: dateStr,
-            date: dateStr,
-            datum: dateStr,
             userEmail: getLoggedInAdminEmail(),
-            timestamp: nowTs
+            userName: getLoggedInAdminName(),
+            dateString: dateStr,
+            timestamp: nowTs,
+            updatedAt: nowTs,
+            note: existingPumpRec ? (existingPumpRec.note || '') : '',
+            pump1State: existingPumpRec ? (existingPumpRec.pump1State || 0) : 0,
+            pump1Type: existingPumpRec ? (existingPumpRec.pump1Type || '') : '',
+            pump1Serial: existingPumpRec ? (existingPumpRec.pump1Serial || '') : '',
+            pump1Model: existingPumpRec ? (existingPumpRec.pump1Model || '') : '',
+            pump1Impeller: existingPumpRec ? (existingPumpRec.pump1Impeller || '') : '',
+            pump1Owner: existingPumpRec ? (existingPumpRec.pump1Owner || '') : '',
+            pump2State: existingPumpRec ? (existingPumpRec.pump2State || 0) : 0,
+            pump2Type: existingPumpRec ? (existingPumpRec.pump2Type || '') : '',
+            pump2Serial: existingPumpRec ? (existingPumpRec.pump2Serial || '') : '',
+            pump2Model: existingPumpRec ? (existingPumpRec.pump2Model || '') : '',
+            pump2Impeller: existingPumpRec ? (existingPumpRec.pump2Impeller || '') : '',
+            pump2Owner: existingPumpRec ? (existingPumpRec.pump2Owner || '') : ''
         };
-        if (nameToSave) {
-            repairPayload.userName = nameToSave;
-            repairPayload.recorderName = nameToSave;
-            repairPayload.recordedBy = nameToSave;
-            repairPayload.rogzito = nameToSave;
+
+        if (targetPos === 1) {
+            pumpPayload.pump1State = 1; // ● Üzemel
+            pumpPayload.pump1Type = transferType;
+            pumpPayload.pump1Serial = transferSerial;
+            pumpPayload.pump1Model = transferModel;
+            pumpPayload.pump1Impeller = transferImpeller;
+            pumpPayload.pump1Owner = transferOwner;
+        } else {
+            pumpPayload.pump2State = 1; // ● Üzemel
+            pumpPayload.pump2Type = transferType;
+            pumpPayload.pump2Serial = transferSerial;
+            pumpPayload.pump2Model = transferModel;
+            pumpPayload.pump2Impeller = transferImpeller;
+            pumpPayload.pump2Owner = transferOwner;
         }
 
-        // Update local memory repairPumpsRecords IMMEDIATELY so it appears right away in UI
-        const existingRepairIdx = repairPumpsRecords.findIndex(r =>
-            r.id === repairDocId ||
-            (normalizeStreetName(r.settlementName) === normalizeStreetName(targetTown) &&
-             normalizeStreetName(r.streetName) === normalizeStreetName(targetStreet))
-        );
-        if (existingRepairIdx >= 0) {
-            repairPumpsRecords[existingRepairIdx] = { ...repairPumpsRecords[existingRepairIdx], ...repairPayload };
+        // 1. Update operational pump record locally AND save to Firestore immediately
+        if (existingPumpRec) {
+            const idx = pumpRecords.findIndex(r => r.id === existingPumpRec.id);
+            if (idx >= 0) pumpRecords[idx] = { ...pumpRecords[idx], ...pumpPayload };
         } else {
-            repairPumpsRecords.unshift(repairPayload);
+            pumpRecords.unshift({ id: targetDocId, ...pumpPayload });
         }
 
         if (typeof firebase !== 'undefined' && firebase.firestore) {
             try {
                 const db = firebase.firestore();
-                db.collection("repair_pumps").doc(repairDocId).set(repairPayload, { merge: true }).catch(e => console.error("Repair pump save error:", e));
+                db.collection("pump_records").doc(targetDocId).set(pumpPayload, { merge: true })
+                    .then(() => console.log("✔ Saved transferred pump to pump_records in Firestore:", targetDocId))
+                    .catch(e => console.error("✖ Save pump_records error:", e));
+                if (altTargetDocId !== targetDocId) {
+                    db.collection("pump_records").doc(altTargetDocId).delete().catch(() => {});
+                }
             } catch (e) {
-                console.error("Error saving old pump to repair_pumps on web:", e);
+                console.error("Error saving pump_records on web:", e);
             }
         }
-    }
 
-    const transferType = wp.fajta || wp.type || '';
-    const transferSerial = wp.gyariSzam || wp.serial || '';
-    const transferModel = wp.tipus || wp.model || '';
-    const transferImpeller = wp.jarokerekSzam || wp.impeller || '';
-    const transferOwner = wp.tulajdonos || wp.owner || '';
-
-    const pumpPayload = {
-        settlementName: targetTown,
-        streetName: targetStreet,
-        telepules: targetTown,
-        utca: targetStreet,
-        userEmail: getLoggedInAdminEmail(),
-        userName: getLoggedInAdminName(),
-        dateString: dateStr,
-        timestamp: nowTs,
-        updatedAt: nowTs,
-        note: existingPumpRec ? (existingPumpRec.note || '') : '',
-        pump1State: existingPumpRec ? (existingPumpRec.pump1State || 0) : 0,
-        pump1Type: existingPumpRec ? (existingPumpRec.pump1Type || '') : '',
-        pump1Serial: existingPumpRec ? (existingPumpRec.pump1Serial || '') : '',
-        pump1Model: existingPumpRec ? (existingPumpRec.pump1Model || '') : '',
-        pump1Impeller: existingPumpRec ? (existingPumpRec.pump1Impeller || '') : '',
-        pump1Owner: existingPumpRec ? (existingPumpRec.pump1Owner || '') : '',
-        pump2State: existingPumpRec ? (existingPumpRec.pump2State || 0) : 0,
-        pump2Type: existingPumpRec ? (existingPumpRec.pump2Type || '') : '',
-        pump2Serial: existingPumpRec ? (existingPumpRec.pump2Serial || '') : '',
-        pump2Model: existingPumpRec ? (existingPumpRec.pump2Model || '') : '',
-        pump2Impeller: existingPumpRec ? (existingPumpRec.pump2Impeller || '') : '',
-        pump2Owner: existingPumpRec ? (existingPumpRec.pump2Owner || '') : ''
-    };
-
-    if (targetPos === 1) {
-        pumpPayload.pump1State = 1; // ● Üzemel
-        pumpPayload.pump1Type = transferType;
-        pumpPayload.pump1Serial = transferSerial;
-        pumpPayload.pump1Model = transferModel;
-        pumpPayload.pump1Impeller = transferImpeller;
-        pumpPayload.pump1Owner = transferOwner;
-    } else {
-        pumpPayload.pump2State = 1; // ● Üzemel
-        pumpPayload.pump2Type = transferType;
-        pumpPayload.pump2Serial = transferSerial;
-        pumpPayload.pump2Model = transferModel;
-        pumpPayload.pump2Impeller = transferImpeller;
-        pumpPayload.pump2Owner = transferOwner;
-    }
-
-    // 1. Update operational pump record locally
-    if (existingPumpRec) {
-        const idx = pumpRecords.findIndex(r => r.id === existingPumpRec.id);
-        if (idx >= 0) pumpRecords[idx] = { ...pumpRecords[idx], ...pumpPayload };
-    } else {
-        pumpRecords.unshift({ id: targetDocId, ...pumpPayload });
-    }
-
-    // 2. Clear source warehouse pump
-    if (pumpIdx === 0 && currentWarehousePumps.length === 1) {
-        currentWarehousePumps[0] = {
-            state: 0,
-            active: false,
-            type: '', fajta: '',
-            serial: '', gyariSzam: '',
-            model: '', tipus: '',
-            impeller: '', jarokerekSzam: '',
-            owner: '', tulajdonos: ''
-        };
-    } else {
+        // 2. Clear / Remove transferred source warehouse pump
         currentWarehousePumps.splice(pumpIdx, 1);
-        if (currentWarehousePumps.length === 0) {
+
+        const activeWarehousePumps = currentWarehousePumps.filter(p =>
+            Number(p.state) === 1 || Boolean(p.active) ||
+            (p.fajta || p.type || '').trim() !== '' ||
+            (p.gyariSzam || p.serial || '').trim() !== '' ||
+            (p.tipus || p.model || '').trim() !== '' ||
+            (p.jarokerekSzam || p.impeller || '').trim() !== '' ||
+            (p.tulajdonos || p.owner || '').trim() !== ''
+        );
+
+        const hasActiveWarehousePumps = activeWarehousePumps.length > 0;
+
+        const existingWhIdx = pumpWarehouseRecords.findIndex(r =>
+            r &&
+            (r.id === sourceDocId ||
+             (normalizeStreetName(r.settlementName) === sourceNormTown && normalizeStreetName(r.streetName) === sourceNormStreet))
+        );
+        const realSourceDocId = (existingWhIdx >= 0 && pumpWarehouseRecords[existingWhIdx].id) ? pumpWarehouseRecords[existingWhIdx].id : sourceDocId;
+
+        if (!hasActiveWarehousePumps) {
             currentWarehousePumps = [{
                 state: 0, active: false,
                 type: '', fajta: '', serial: '', gyariSzam: '',
                 model: '', tipus: '', impeller: '', jarokerekSzam: '', owner: '', tulajdonos: ''
             }];
+
+            if (existingWhIdx >= 0) {
+                pumpWarehouseRecords.splice(existingWhIdx, 1);
+            }
+
+            if (typeof firebase !== 'undefined' && firebase.firestore) {
+                try {
+                    const db = firebase.firestore();
+                    db.collection("pump_warehouse").doc(realSourceDocId).delete()
+                        .then(() => console.log("✔ Deleted empty source warehouse doc:", realSourceDocId))
+                        .catch(e => console.error("✖ Firestore delete source warehouse error:", e));
+                } catch (e) {
+                    console.error("Error deleting source warehouse doc on web:", e);
+                }
+            }
+        } else {
+            const normalizedWarehousePumps = currentWarehousePumps.map(p => ({
+                active: Number(p.state) === 1 || Boolean(p.active),
+                state: (Number(p.state) === 1 || Boolean(p.active)) ? 1 : 0,
+                fajta: p.fajta || p.type || '',
+                type: p.fajta || p.type || '',
+                gyariSzam: p.gyariSzam || p.serial || '',
+                serial: p.gyariSzam || p.serial || '',
+                tipus: p.tipus || p.model || '',
+                model: p.tipus || p.model || '',
+                jarokerekSzam: p.jarokerekSzam || p.impeller || '',
+                impeller: p.jarokerekSzam || p.impeller || '',
+                tulajdonos: p.tulajdonos || p.owner || '',
+                owner: p.tulajdonos || p.owner || ''
+            }));
+
+            const warehousePayload = {
+                id: realSourceDocId,
+                telepules: currentWarehouseVisualTown,
+                utca: currentWarehouseVisualStreet,
+                settlementName: currentWarehouseVisualTown,
+                streetName: currentWarehouseVisualStreet,
+                pumps: normalizedWarehousePumps,
+                megjegyzes: pNote,
+                note: pNote,
+                dateString: dateStr,
+                userEmail: getLoggedInAdminEmail(),
+                userName: getLoggedInAdminName(),
+                updatedAt: nowTs,
+                timestamp: nowTs
+            };
+
+            if (existingWhIdx >= 0) {
+                pumpWarehouseRecords[existingWhIdx] = { ...pumpWarehouseRecords[existingWhIdx], ...warehousePayload, id: realSourceDocId };
+            } else {
+                pumpWarehouseRecords.unshift({ id: realSourceDocId, ...warehousePayload });
+            }
+
+            if (typeof firebase !== 'undefined' && firebase.firestore) {
+                try {
+                    const db = firebase.firestore();
+                    db.collection("pump_warehouse").doc(realSourceDocId).set(warehousePayload, { merge: true })
+                        .then(() => console.log("✔ Saved updated source warehouse doc:", realSourceDocId))
+                        .catch(e => console.error("✖ Save source warehouse error:", e));
+                } catch (e) {
+                    console.error("Error saving updated warehouse doc on web:", e);
+                }
+            }
         }
+
+        // 4. Update UI & Close Modals
+        closeTransferPumpModal();
+        closeWarehouseModal();
+        renderWarehouseCardDOM(pNote);
+        renderPumpTable();
+        renderPumpWarehouseTable();
+        updateAllHeaderCounters();
+        showWebSuccessToast("Sikeresen átvíve a Szivattyúkhoz! A régi szivattyú átkerült a Javítandó szivattyúk közé.");
+    } catch (err) {
+        console.error("executeTransferWarehousePump error:", err);
+        alert("Hiba történt az áthelyezés során: " + (err ? err.message : "Ismeretlen hiba"));
+    }
+}
+
+function showWebSuccessToast(message) {
+    let container = document.getElementById('webSuccessToastContainer');
+    if (!container) {
+        container = document.createElement('div');
+        container.id = 'webSuccessToastContainer';
+        container.style.cssText = 'position: fixed; top: 20px; right: 20px; z-index: 999999; display: flex; flex-direction: column; gap: 10px; pointer-events: none;';
+        document.body.appendChild(container);
     }
 
-    const normalizedWarehousePumps = currentWarehousePumps.map(p => ({
-        active: Number(p.state) === 1 || Boolean(p.active),
-        state: (Number(p.state) === 1 || Boolean(p.active)) ? 1 : 0,
-        fajta: p.fajta || p.type || '',
-        type: p.fajta || p.type || '',
-        gyariSzam: p.gyariSzam || p.serial || '',
-        serial: p.gyariSzam || p.serial || '',
-        tipus: p.tipus || p.model || '',
-        model: p.tipus || p.model || '',
-        jarokerekSzam: p.jarokerekSzam || p.impeller || '',
-        impeller: p.jarokerekSzam || p.impeller || '',
-        tulajdonos: p.tulajdonos || p.owner || '',
-        owner: p.tulajdonos || p.owner || ''
-    }));
+    const toast = document.createElement('div');
+    toast.style.cssText = 'background: #15803d; color: #ffffff; padding: 12px 20px; border-radius: 12px; font-size: 14px; font-weight: 700; box-shadow: 0 10px 25px rgba(0,0,0,0.25); display: flex; align-items: center; gap: 10px; pointer-events: auto; opacity: 0; transform: translateY(-10px); transition: all 0.3s ease; border: 1px solid #22c55e;';
+    toast.innerHTML = `<span style="font-size: 18px;">✔</span> <span>${escapeHTML(message)}</span>`;
 
-    const warehousePayload = {
-        telepules: currentWarehouseVisualTown,
-        utca: currentWarehouseVisualStreet,
-        settlementName: currentWarehouseVisualTown,
-        streetName: currentWarehouseVisualStreet,
-        pumps: normalizedWarehousePumps,
-        megjegyzes: pNote,
-        note: pNote,
-        dateString: dateStr,
-        userEmail: getLoggedInAdminEmail(),
-        userName: getLoggedInAdminName(),
-        updatedAt: nowTs,
-        timestamp: nowTs
-    };
+    container.appendChild(toast);
 
-    const existingWhIdx = pumpWarehouseRecords.findIndex(r => r.id === sourceDocId || (normalizeStreetName(r.settlementName) === sourceNormTown && normalizeStreetName(r.streetName) === sourceNormStreet));
-    if (existingWhIdx >= 0) {
-        pumpWarehouseRecords[existingWhIdx] = { ...pumpWarehouseRecords[existingWhIdx], ...warehousePayload, id: sourceDocId };
-    } else {
-        pumpWarehouseRecords.unshift({ id: sourceDocId, ...warehousePayload });
-    }
+    requestAnimationFrame(() => {
+        toast.style.opacity = '1';
+        toast.style.transform = 'translateY(0)';
+    });
 
-    // 3. Save both to Firestore immediately
-    if (typeof firebase !== 'undefined' && firebase.firestore) {
-        try {
-            const db = firebase.firestore();
-            db.collection("pump_records").doc(targetDocId).set(pumpPayload, { merge: true });
-            db.collection("pump_warehouse").doc(sourceDocId).set(warehousePayload);
-            console.log("✔ Transferred pump to target & saved source warehouse:", targetDocId, sourceDocId);
-        } catch (err) {
-            console.error("❌ Transfer Firestore save error:", err);
-        }
-    }
-
-    // 4. Update UI
-    closeTransferPumpModal();
-    renderWarehouseCardDOM(pNote);
-    renderPumpWarehouseTable();
-    renderPumpTable();
-
-    alert(`Sikeresen átvíve ide: ${targetTown} • ${targetStreet} (${targetPos}. sz. szivattyú)!`);
+    setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-10px)';
+        setTimeout(() => {
+            if (toast.parentNode) {
+                toast.parentNode.removeChild(toast);
+            }
+        }, 300);
+    }, 3500);
 }
 
 function renderWarehouseCardDOM(pNote) {
@@ -4775,50 +4930,64 @@ function updateAllHeaderCounters() {
             streets.forEach(street => {
                 const normStreet = normalizeStreetName(street);
 
-                // Szivattyúk
-                totalPump++;
+                // Szivattyúk (Operational Pumps - individual pump count)
+                totalPump += 2;
                 const pumpRecord = (pumpRecords || []).find(r =>
                     r &&
                     normalizeStreetName(r.settlementName) === normTown &&
                     normalizeStreetName(r.streetName) === normStreet
                 );
-                if (pumpRecord && (
-                    Number(pumpRecord.pump1State) > 0 || Number(pumpRecord.pump2State) > 0 ||
-                    (pumpRecord.pump1Type || '').trim() !== '' || (pumpRecord.pump2Type || '').trim() !== '' ||
-                    (pumpRecord.pump1Serial || '').trim() !== '' || (pumpRecord.pump2Serial || '').trim() !== '' ||
-                    (pumpRecord.pump1Model || '').trim() !== '' || (pumpRecord.pump2Model || '').trim() !== '' ||
-                    (pumpRecord.note || '').trim() !== ''
-                )) {
-                    recordedPump++;
+                if (pumpRecord) {
+                    const p1HasData = Number(pumpRecord.pump1State) > 0 ||
+                        (pumpRecord.pump1Type || '').trim() !== '' ||
+                        (pumpRecord.pump1Serial || '').trim() !== '' ||
+                        (pumpRecord.pump1Model || '').trim() !== '' ||
+                        (pumpRecord.pump1Impeller || '').trim() !== '' ||
+                        (pumpRecord.pump1Owner || '').trim() !== '';
+                    if (p1HasData) recordedPump++;
+
+                    const p2HasData = Number(pumpRecord.pump2State) > 0 ||
+                        (pumpRecord.pump2Type || '').trim() !== '' ||
+                        (pumpRecord.pump2Serial || '').trim() !== '' ||
+                        (pumpRecord.pump2Model || '').trim() !== '' ||
+                        (pumpRecord.pump2Impeller || '').trim() !== '' ||
+                        (pumpRecord.pump2Owner || '').trim() !== '';
+                    if (p2HasData) recordedPump++;
                 }
 
-                // Raktár
-                totalWarehouse++;
+                // Raktár (Warehouse Reserve Pumps - individual pump count)
+                totalWarehouse += 2;
                 const warehouseRecord = (pumpWarehouseRecords || []).find(r =>
                     r &&
                     normalizeStreetName(r.settlementName) === normTown &&
                     normalizeStreetName(r.streetName) === normStreet
                 );
-                if (warehouseRecord && (
-                    (warehouseRecord.pumps || []).some(p =>
-                        Number(p.state) === 1 || Boolean(p.active) ||
-                        (p.type || p.fajta || '').trim() !== '' ||
-                        (p.serial || p.gyariSzam || '').trim() !== ''
-                    ) || (warehouseRecord.note || warehouseRecord.megjegyzes || '').trim() !== ''
-                )) {
-                    recordedWarehouse++;
+                if (warehouseRecord && Array.isArray(warehouseRecord.pumps)) {
+                    warehouseRecord.pumps.forEach(p => {
+                        const pHasData = Number(p.state) === 1 || Boolean(p.active) ||
+                            (p.type || p.fajta || '').trim() !== '' ||
+                            (p.serial || p.gyariSzam || '').trim() !== '' ||
+                            (p.model || p.tipus || '').trim() !== '' ||
+                            (p.impeller || p.jarokerekSzam || '').trim() !== '' ||
+                            (p.owner || p.tulajdonos || '').trim() !== '';
+                        if (pHasData) recordedWarehouse++;
+                    });
                 }
 
-                // Javítandó
-                totalRepair++;
+                // Javítandó (Repair Pumps - individual pump count)
+                totalRepair += 2;
                 const repairRecord = (repairPumpsRecords || []).find(r =>
                     r &&
                     (normalizeStreetName(r.settlementName) === normTown || normalizeStreetName(r.settlementName) === normalizeStreetName(town)) &&
                     (normalizeStreetName(r.streetName) === normStreet || normalizeStreetName(r.streetName) === normalizeStreetName(street))
                 );
-                const repSt = repairRecord ? Number(repairRecord.state) : 0;
-                if (repairRecord && (repSt === 1 || repSt === 2 || repairRecord.status === 'javitasra_var' || repairRecord.status === 'javitas_bekuldve')) {
-                    recordedRepair++;
+                if (repairRecord) {
+                    const repSt = Number(repairRecord.state);
+                    const pHasData = (repSt === 1 || repSt === 2 || repairRecord.status === 'javitasra_var' || repairRecord.status === 'javitas_bekuldve') ||
+                        (repairRecord.pumpType || repairRecord.type || repairRecord.fajta || '').trim() !== '' ||
+                        (repairRecord.pumpSerial || repairRecord.serial || repairRecord.gyariSzam || '').trim() !== '' ||
+                        (repairRecord.pumpModel || repairRecord.model || repairRecord.tipus || '').trim() !== '';
+                    if (pHasData && repSt !== 0) recordedRepair++;
                 }
             });
         });
